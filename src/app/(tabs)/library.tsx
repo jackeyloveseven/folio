@@ -163,7 +163,7 @@ export default function LibraryScreen() {
                     key={doc.id}
                     doc={doc}
                     theme={theme}
-                    editorial={!isDesktop}
+                    editorial
                     onPress={() =>
                       router.push({ pathname: '/read/[id]', params: { id: doc.id } })
                     }
@@ -184,85 +184,88 @@ export default function LibraryScreen() {
                   const colDocs = documents.filter((d) => d.collectionId === col.id);
                   const synth = syntheses[col.id];
                   return (
-                    <SpringPressable
+                    <View
                       key={col.id}
-                      haptic
-                      scaleTo={0.986}
-                      onPress={() =>
-                        router.push({
-                          pathname: '/collection/[id]',
-                          params: { id: col.id },
-                        })
-                      }
-                      style={[
-                        styles.albumCard,
-                        twoColGrid && styles.albumCardHalf,
-                        {
-                          backgroundColor: theme.surface,
-                          borderColor: theme.border,
-                        },
-                      ]}
+                      style={twoColGrid ? styles.albumCellHalf : styles.albumCellFull}
                     >
-                      {/* 左侧主题色精装书脊条 */}
-                      <View
+                      <SpringPressable
+                        haptic
+                        scaleTo={0.986}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/collection/[id]',
+                            params: { id: col.id },
+                          })
+                        }
                         style={[
-                          styles.spineBar,
-                          { backgroundColor: col.accentHex },
+                          styles.albumCard,
+                          {
+                            backgroundColor: theme.surface,
+                            borderColor: theme.border,
+                          },
                         ]}
-                      />
+                      >
+                        {/* 左侧主题色精装书脊条 */}
+                        <View
+                          style={[
+                            styles.spineBar,
+                            { backgroundColor: col.accentHex },
+                          ]}
+                        />
 
-                      <View style={styles.albumBody}>
-                        <View style={styles.albumTop}>
-                          <View style={styles.albumTitleRow}>
-                            <Text
-                              style={[
-                                styles.albumTitle,
-                                { color: theme.text, fontFamily: FONTS.serif },
-                              ]}
-                              numberOfLines={1}
-                            >
-                              {col.name}
-                            </Text>
-                            {col.locked && (
-                              <Lock size={12} color={theme.textMuted} />
+                        <View style={styles.albumBody}>
+                          <View style={styles.albumTop}>
+                            <View style={styles.albumTitleRow}>
+                              <Text
+                                style={[
+                                  styles.albumTitle,
+                                  { color: theme.text, fontFamily: FONTS.serif },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {col.name}
+                              </Text>
+                              {col.locked && (
+                                <Lock size={12} color={theme.textMuted} />
+                              )}
+                            </View>
+
+                            {synth ? (
+                              <View
+                                style={[
+                                  styles.synthDotPill,
+                                  { backgroundColor: theme.accentSoft },
+                                ]}
+                              >
+                                <Sparkles size={10.5} color={theme.accent} />
+                                <Text
+                                  style={[
+                                    styles.synthDotText,
+                                    { color: theme.accentText },
+                                  ]}
+                                >
+                                  {synth.version}
+                                </Text>
+                              </View>
+                            ) : (
+                              <ArrowRight size={14} color={theme.textMuted} />
                             )}
                           </View>
 
-                          {synth ? (
-                            <View
-                              style={[
-                                styles.synthDotPill,
-                                { backgroundColor: theme.accentSoft },
-                              ]}
-                            >
-                              <Sparkles size={10.5} color={theme.accent} />
-                              <Text
-                                style={[
-                                  styles.synthDotText,
-                                  { color: theme.accentText },
-                                ]}
-                              >
-                                {synth.version}
-                              </Text>
-                            </View>
-                          ) : (
-                            <ArrowRight size={14} color={theme.textMuted} />
-                          )}
+                          <Text
+                            style={[styles.albumDesc, { color: theme.textSecondary }]}
+                            numberOfLines={2}
+                          >
+                            {col.description}
+                          </Text>
+
+                          <Text style={[styles.albumFoot, { color: theme.textMuted }]}>
+                            存量 {col.xhsCountHint} · 已精排 {colDocs.length} 篇
+                            {synth?.architectureFigureKey ? ' · 含架构图' : ''}
+                          </Text>
                         </View>
-
-                        <Text
-                          style={[styles.albumDesc, { color: theme.textSecondary }]}
-                          numberOfLines={2}
-                        >
-                          {col.description}
-                        </Text>
-
-                        <Text style={[styles.albumFoot, { color: theme.textMuted }]}>
-                          存量 {col.xhsCountHint} · 已精排 {colDocs.length} 篇
-                          {synth?.architectureFigureKey ? ' · 含架构图' : ''}
-                        </Text>
-                      </View>
-                    </SpringPressable>
+                      </SpringPressable>
+                    </View>
                   );
                 })}
               </View>
@@ -410,29 +413,39 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   albumGrid: {
-    gap: 11,
+    gap: 12,
   },
   albumGridTwoCol: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  albumCellFull: {
+    width: '100%',
+  },
+  albumCellHalf: {
+    width: '48.8%',
   },
   albumCard: {
+    width: '100%',
     flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 15,
     overflow: 'hidden',
-  },
-  albumCardHalf: {
-    width: '49%',
+    shadowColor: '#181410',
+    shadowOpacity: 0.04,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 1,
   },
   spineBar: {
-    width: 4,
+    width: 3.5,
   },
   albumBody: {
     flex: 1,
-    paddingHorizontal: 15,
-    paddingVertical: 14,
-    gap: 7,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    gap: 8,
   },
   albumTop: {
     flexDirection: 'row',

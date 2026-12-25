@@ -10,28 +10,28 @@
 
 ---
 
-## Phase 1.5 · 手机端体验深度精修（已完成）
-- [x] **字体与中英文混排系统升级**：通过 `src/app/+html.tsx` 与 `src/theme/tokens.ts` 引入 `Newsreader` + `Noto Serif SC` + `Inter` 混排字体栈，优化字重阶梯、行高与抗锯齿质感
-- [x] **原生级物理动效与手势**（基于零编译依赖的 RN 原生 `Animated` + `PanResponder` + `Vibration`，直连 Expo Go 可用）：
-  - [x] 阅读页手机端向下滚动时顶栏平滑淡隐、上滑弹簧浮现（Substack 沉浸阅读手感）
-  - [x] 底部抽屉（排版面板 / Claude 伴读 / 收录中心）升级为 `DraggableSheet` 跟手阻尼拖拽 Sheet（支持下拉关闭与弹簧回弹）
-  - [x] 卡片按压微缩放（`SpringPressable` 0.982 弹簧反馈）
-  - [x] 小红书多图画廊升级为原生 `pagingEnabled` 手指横滑分页 + 动态指示圆点 + 真图 Lightbox 全屏放大
-- [x] **Substack 级信息密度与视觉呼吸感**：
-  - [x] 首页「今日轻读」手机端采用无边框极细分割线的社论流（`editorial` 模式）+ 圆形作者徽章 + 右侧题图，彻底消除卡片套盒感
-  - [x] 底部 Tab 栏精修为 Substack 极简暖纸样式（含顶部赤陶短指示条）
-  - [x] 统一轻量触觉反馈（`src/utils/haptics.ts`：划句高亮、批注保存、导入完成、标记已消化）
+## Phase 1.5 · Substack × X × Claude 三层渐进披露体验精修（已完成）
+- [x] **全站三层信息层序架构（L1 阅读面 → L2 上下文浮层 → L3 跨端工作台）**：
+  - [x] 首页、知识库、演进专辑、笔记与来源体系全面统一为极简报头 + 下划线视角分段，彻底去除表面平铺的大按钮、重复标签与盒套盒噪点
+  - [x] 阅读器新增滚动后顶栏短标题淡入、默认折叠的 30 秒速览、移动端悬浮底部 **Reading Dock**（下滑淡隐 / 上滑回弹）与真实平滑滚动跳转的章节目录（TOC）
+  - [x] 桌面端三栏归属严格化（顶栏与进度丝线仅归属中央文章栏，右侧 Claude 伴读贯通到底，左栏来源状态收敛为单行胶囊），新增桌面快捷键（`t` / `a` / `c` / `Esc`）
+  - [x] **「高亮与笔记 → 原段落」精准回跳闭环**：点选任意溯源笔记自动滚至原文对应段落、点亮暖赤陶定位标线并自动展开批注
+  - [x] `DraggableSheet` 跨端自适应：移动端为阻尼跟手底抽屉，桌面宽屏自动切换为贴合内容的居中圆角浮窗；排版面板新增所见即所得实时预览卡
+  - [x] 字体与触觉细节：`Newsreader` + `Noto Serif SC` + `Inter` 混排字体栈、`SpringPressable` 微弹簧按压与 `Vibration` 轻触反馈、多图 Lightbox 左右翻页
 
 ---
 
-## Phase 2 · 真实链接采集与本地/云端存储闭环（本地抓取引擎已打通）
-- [x] 零依赖本地多平台抓取与持久化引擎 `server/ingest-server.mjs`（`npm run ingest-server`）：
+## Phase 2 · 真实链接采集、来源体系与双端发行闭环（本地引擎 & 双端 Release 已打通）
+- [x] 双视角「来源体系（`/sources`）」：分块收纳平台登录态（小红书 / X / 微信）、专项导入通道（批量链接 / 本地 PDF & arXiv / 文本口令快录）、MCP 桥接与导入日志
+- [x] 零依赖一体化引擎 `server/ingest-server.mjs`：
+  - [x] 内置同源 `dist/` 静态托管，支持电脑端单进程一键启动无边框桌面窗口
   - [x] 微信公众号正文提取 + `/api/image-proxy` 防盗链原图代理
   - [x] X / Twitter 推文与配图真实抓取（FxTwitter API）
-  - [x] 小红书图文提取 + 防登录墙「粘贴全文/分享口令快录」兜底
-  - [x] arXiv 摘要与 ar5iv HTML 正文节选重排
-  - [x] 通用网页技术博客正文与配图提取
-  - [x] 自动归入 7+2 专辑并落盘 `server/data/documents.json`，前端启动自动合并
+  - [x] 小红书图文提取（本机 Cookie 登录态）+ 防登录墙「文本/口令快录」兜底
+  - [x] arXiv 摘要 / ar5iv HTML 与本地 `.pdf` 文本流解压流体化重排
+  - [x] 通用网页技术博客正文提取 + Firecrawl / 自定义 HTTP MCP 桥接回退
+  - [x] 自动归入 7+2 专辑并落盘 `server/data/documents.json`（凭据隔离存于 `sources.local.json`）
+- [x] 官网与发行版交付：1080p 有声概念短片 + GitHub Pages 旗舰交互官网 + GitHub Releases 双端发行包（Android 原生签名 APK + Windows / macOS / Linux 电脑端便携包）
 - [ ] 编写极简 PC 浏览器插件（Chrome/Edge）：在已登录的小红书收藏夹与 X Bookmarks 页面，一键按专辑批量导出原链接与图文正文入库
 - [ ] 可选升级云端同步后端（Cloudflare D1 + R2）实现公网跨设备实时同步
 

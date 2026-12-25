@@ -1,15 +1,17 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import { Check } from 'lucide-react-native';
+import { Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { ArrowUpRight, Check } from 'lucide-react-native';
 import { KnowledgeDocument } from '@/domain/types';
-import { PaperFigure } from '@/components/illustrations/PaperFigures';
+import { EditorialArtwork } from '@/components/illustrations/EditorialArtwork';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { FONTS, SOURCE_META, ThemePalette } from '@/theme/tokens';
 
 interface ArticleCardProps {
   doc: KnowledgeDocument;
   theme: ThemePalette;
-  /** 移动端采用 Substack 无框社论分割流，桌面端采用轻浮暖纸卡片 */
+  /** 头条精装画报卡（首页第一篇视觉聚焦） */
+  featured?: boolean;
+  /** 极净无框社论流（默认：手机与桌面次条皆采用杂志发丝分割） */
   editorial?: boolean;
   onPress: () => void;
 }
@@ -17,23 +19,173 @@ interface ArticleCardProps {
 export const ArticleCard: React.FC<ArticleCardProps> = ({
   doc,
   theme,
-  editorial = false,
+  featured = false,
+  editorial = true,
   onPress,
 }) => {
   const sourceMeta = SOURCE_META[doc.source];
-  const sourceSoft = theme.isDark ? sourceMeta.softDark : sourceMeta.softLight;
-  const authorInitial = (doc.author.trim()[0] || 'F').toUpperCase();
 
+  // 头条画报封面卡（Substack Featured × Anthropic Blog 级视觉焦点）
+  if (featured) {
+    return (
+      <SpringPressable
+        onPress={onPress}
+        haptic
+        scaleTo={0.988}
+        style={[
+          styles.featuredCard,
+          {
+            backgroundColor: theme.surface,
+            borderColor: theme.border,
+            ...(Platform.OS === 'web'
+              ? { boxShadow: `0 6px 24px ${theme.shadow}` }
+              : {
+                  shadowColor: '#141210',
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: theme.isDark ? 0.28 : 0.06,
+                  shadowRadius: 14,
+                  elevation: 2,
+                }),
+          },
+        ]}
+      >
+        {/* 顶幅无文字极简艺术封面 */}
+        <View style={styles.featuredArtWrap}>
+          {doc.coverImageUrl ? (
+            <Image
+              source={{ uri: doc.coverImageUrl }}
+              style={[
+                styles.featuredImage,
+                { backgroundColor: theme.surfaceMuted },
+              ]}
+              resizeMode="cover"
+            />
+          ) : (
+            <EditorialArtwork
+              figureKey={doc.coverFigureKey}
+              theme={theme}
+              aspectRatio={16 / 8.5}
+              borderRadius={0}
+            />
+          )}
+          <View
+            style={[
+              styles.featuredBadgeOverlay,
+              {
+                backgroundColor: theme.isDark
+                  ? 'rgba(20,18,16,0.78)'
+                  : 'rgba(249,247,242,0.88)',
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <View
+              style={[styles.sourceDot, { backgroundColor: sourceMeta.tint }]}
+            />
+            <Text style={[styles.featuredBadgeText, { color: theme.text }]}>
+              {doc.topic} · {sourceMeta.short}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.featuredBody}>
+          <View style={styles.metaRow}>
+            <Text
+              style={[styles.authorText, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {doc.author}
+            </Text>
+            <Text style={[styles.metaDot, { color: theme.textMuted }]}>·</Text>
+            <Text style={[styles.timeText, { color: theme.textMuted }]}>
+              {doc.savedAt}
+            </Text>
+            <View style={{ flex: 1 }} />
+            <Text style={[styles.timeText, { color: theme.textMuted }]}>
+              {doc.readingMinutes} 分钟
+            </Text>
+          </View>
+
+          <Text
+            style={[
+              styles.featuredTitle,
+              { color: theme.text, fontFamily: FONTS.serif },
+            ]}
+            numberOfLines={3}
+          >
+            {doc.title}
+          </Text>
+
+          {!!doc.subtitle && (
+            <Text
+              style={[styles.featuredSubtitle, { color: theme.textSecondary }]}
+              numberOfLines={2}
+            >
+              {doc.subtitle}
+            </Text>
+          )}
+
+          <View
+            style={[
+              styles.featuredFooter,
+              { borderTopColor: theme.borderSubtle },
+            ]}
+          >
+            {doc.status === 'digested' ? (
+              <View style={[styles.digestedMark, { backgroundColor: theme.successSoft }]}>
+                <Check size={11.5} color={theme.success} strokeWidth={2.5} />
+                <Text style={[styles.digestedText, { color: theme.success }]}>
+                  已深度消化
+                </Text>
+              </View>
+            ) : doc.progress > 0 ? (
+              <View style={styles.progressWrap}>
+                <View
+                  style={[
+                    styles.progressTrackWide,
+                    { backgroundColor: theme.surfaceMuted },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { backgroundColor: theme.accent, width: `${doc.progress}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.progressLabel, { color: theme.textMuted }]}>
+                  已读 {doc.progress}%
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.footerLine, { color: theme.textMuted }]}>
+                {doc.hasBilingual ? '支持中英对照精读' : '原生暖纸精排全文'}
+              </Text>
+            )}
+
+            <View style={styles.readAction}>
+              <Text style={[styles.readActionText, { color: theme.accentText }]}>
+                {doc.progress > 0 ? '继续阅读' : '开始精读'}
+              </Text>
+              <ArrowUpRight size={13.5} color={theme.accent} />
+            </View>
+          </View>
+        </View>
+      </SpringPressable>
+    );
+  }
+
+  // 次条极净无盒发丝分割社论流（彻底告别笨重白方盒堆叠与蚂蚁字缩略图）
   return (
     <SpringPressable
       onPress={onPress}
       haptic
-      scaleTo={editorial ? 0.988 : 0.986}
+      scaleTo={0.99}
       style={[
-        editorial ? styles.editorialRow : styles.card,
+        editorial ? styles.editorialRow : styles.compactCard,
         editorial
           ? {
-              backgroundColor: theme.bg,
+              backgroundColor: 'transparent',
               borderBottomColor: theme.borderSubtle,
             }
           : {
@@ -42,48 +194,38 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             },
       ]}
     >
-      {/* L1 作者与来源微行（无冗余边框，克制统一） */}
-      <View style={styles.metaRow}>
-        <View style={[styles.avatar, { backgroundColor: sourceSoft }]}>
-          <Text
-            style={[
-              styles.avatarText,
-              { color: theme.isDark ? theme.text : sourceMeta.tint },
-            ]}
-          >
-            {authorInitial}
-          </Text>
-        </View>
-        <Text
-          style={[styles.authorText, { color: theme.text }]}
-          numberOfLines={1}
-        >
-          {doc.author}
-        </Text>
-        <Text style={[styles.metaDot, { color: theme.textMuted }]}>·</Text>
-        <Text
-          style={[styles.sourceInline, { color: theme.textMuted }]}
-          numberOfLines={1}
-        >
-          {sourceMeta.short}
-        </Text>
-        <Text style={[styles.timeText, { color: theme.textMuted }]}>
-          {doc.savedAt}
-        </Text>
-      </View>
-
-      {/* L2 核心阅读焦点：左衬线标题与克制导语 + 右 4:3 精致题图 */}
       <View style={styles.bodyRow}>
         <View style={styles.textCol}>
+          {/* 极净作者来源微行（语义色点取代廉价单字圆头像） */}
+          <View style={styles.metaRow}>
+            <View
+              style={[styles.sourceDot, { backgroundColor: sourceMeta.tint }]}
+            />
+            <Text
+              style={[styles.authorText, { color: theme.textSecondary }]}
+              numberOfLines={1}
+            >
+              {doc.author}
+            </Text>
+            <Text style={[styles.metaDot, { color: theme.textMuted }]}>·</Text>
+            <Text
+              style={[styles.sourceInline, { color: theme.textMuted }]}
+              numberOfLines={1}
+            >
+              {sourceMeta.short}
+            </Text>
+          </View>
+
           <Text
             style={[
-              editorial ? styles.editorialTitle : styles.title,
+              styles.editorialTitle,
               { color: theme.text, fontFamily: FONTS.serif },
             ]}
-            numberOfLines={3}
+            numberOfLines={2}
           >
             {doc.title}
           </Text>
+
           {!!doc.subtitle && (
             <Text
               style={[styles.subtitle, { color: theme.textSecondary }]}
@@ -92,9 +234,49 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
               {doc.subtitle}
             </Text>
           )}
+
+          {/* 极克制底部元信息 */}
+          <View style={styles.footerRow}>
+            <Text
+              style={[styles.footerLine, { color: theme.textMuted }]}
+              numberOfLines={1}
+            >
+              {doc.topic} · {doc.readingMinutes} 分钟 · {doc.savedAt}
+              {doc.hasBilingual ? ' · 双语' : ''}
+            </Text>
+
+            {doc.status === 'digested' ? (
+              <View style={[styles.digestedMark, { backgroundColor: theme.successSoft }]}>
+                <Check size={10.5} color={theme.success} strokeWidth={2.6} />
+                <Text style={[styles.digestedText, { color: theme.success }]}>
+                  已消化
+                </Text>
+              </View>
+            ) : doc.progress > 0 ? (
+              <View style={styles.progressWrap}>
+                <View
+                  style={[
+                    styles.progressTrack,
+                    { backgroundColor: theme.surfaceMuted },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      { backgroundColor: theme.accent, width: `${doc.progress}%` },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.progressLabel, { color: theme.textMuted }]}>
+                  {doc.progress}%
+                </Text>
+              </View>
+            ) : null}
+          </View>
         </View>
 
-        <View style={editorial ? styles.thumbCompact : styles.thumbDesktop}>
+        {/* 右侧极简艺术封面缩略图（零蚂蚁文字） */}
+        <View style={styles.thumbWrap}>
           {doc.coverImageUrl ? (
             <Image
               source={{ uri: doc.coverImageUrl }}
@@ -108,84 +290,107 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
               resizeMode="cover"
             />
           ) : (
-            <PaperFigure
+            <EditorialArtwork
               figureKey={doc.coverFigureKey}
               theme={theme}
-              aspectRatio={editorial ? 4 / 3 : 16 / 10}
-              borderRadius={10}
+              aspectRatio={1}
+              borderRadius={12}
             />
           )}
         </View>
-      </View>
-
-      {/* L3 极轻底部元信息：纯文本层级取代多层灰框标签 */}
-      <View style={styles.footerRow}>
-        <Text
-          style={[styles.footerLine, { color: theme.textMuted }]}
-          numberOfLines={1}
-        >
-          {doc.topic} · {doc.readingMinutes} 分钟
-          {doc.hasBilingual ? ' · 双语' : ''}
-        </Text>
-
-        {doc.status === 'digested' ? (
-          <View style={[styles.digestedMark, { backgroundColor: theme.successSoft }]}>
-            <Check size={11} color={theme.success} strokeWidth={2.6} />
-            <Text style={[styles.digestedText, { color: theme.success }]}>已消化</Text>
-          </View>
-        ) : doc.progress > 0 ? (
-          <View style={styles.progressWrap}>
-            <View style={[styles.progressTrack, { backgroundColor: theme.surfaceMuted }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  { backgroundColor: theme.accent, width: `${doc.progress}%` },
-                ]}
-              />
-            </View>
-            <Text style={[styles.progressLabel, { color: theme.textMuted }]}>
-              {doc.progress}%
-            </Text>
-          </View>
-        ) : null}
       </View>
     </SpringPressable>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
+  featuredCard: {
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 20,
-    gap: 11,
+    borderRadius: 18,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  featuredArtWrap: {
+    width: '100%',
+    position: 'relative',
+  },
+  featuredImage: {
+    width: '100%',
+    aspectRatio: 16 / 8.5,
+  },
+  featuredBadgeOverlay: {
+    position: 'absolute',
+    top: 12,
+    left: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4.5,
+    borderRadius: 99,
+    borderWidth: 1,
+  },
+  featuredBadgeText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+  },
+  featuredBody: {
+    padding: 18,
+    gap: 8,
+  },
+  featuredTitle: {
+    fontSize: 21,
+    fontWeight: '700',
+    lineHeight: 29,
+    letterSpacing: -0.35,
+  },
+  featuredSubtitle: {
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  featuredFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    paddingTop: 12,
+    marginTop: 4,
+    gap: 10,
+  },
+  readAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  readActionText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  compactCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 16,
   },
   editorialRow: {
     borderBottomWidth: 1,
-    paddingVertical: 20,
+    paddingVertical: 18,
     paddingHorizontal: 2,
-    gap: 9,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  avatar: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 10.5,
-    fontWeight: '700',
+  sourceDot: {
+    width: 6.5,
+    height: 6.5,
+    borderRadius: 3.5,
   },
   authorText: {
     fontSize: 12.5,
     fontWeight: '600',
-    maxWidth: 140,
+    maxWidth: 165,
   },
   metaDot: {
     fontSize: 12,
@@ -200,52 +405,41 @@ const styles = StyleSheet.create({
   },
   bodyRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
+    alignItems: 'center',
+    gap: 16,
   },
   textCol: {
     flex: 1,
-    gap: 5,
-  },
-  title: {
-    fontSize: 19.5,
-    fontWeight: '700',
-    lineHeight: 27,
-    letterSpacing: -0.25,
+    gap: 6,
   },
   editorialTitle: {
-    fontSize: 18,
+    fontSize: 17.5,
     fontWeight: '700',
-    lineHeight: 25,
+    lineHeight: 24.5,
     letterSpacing: -0.25,
   },
   subtitle: {
-    fontSize: 13.5,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 19.5,
   },
-  thumbCompact: {
-    width: 92,
-    marginTop: 2,
-  },
-  thumbDesktop: {
-    width: 146,
-    marginTop: 2,
+  thumbWrap: {
+    width: 86,
   },
   coverImage: {
     width: '100%',
-    aspectRatio: 4 / 3,
-    borderRadius: 10,
+    aspectRatio: 1,
+    borderRadius: 12,
     borderWidth: 1,
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 2,
-    gap: 10,
+    marginTop: 3,
+    gap: 8,
   },
   footerLine: {
-    fontSize: 12,
+    fontSize: 11.5,
     flex: 1,
     fontVariant: ['tabular-nums'],
   },
@@ -267,8 +461,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   progressTrack: {
-    width: 42,
+    width: 38,
     height: 3,
+    borderRadius: 99,
+    overflow: 'hidden',
+  },
+  progressTrackWide: {
+    width: 56,
+    height: 3.5,
     borderRadius: 99,
     overflow: 'hidden',
   },

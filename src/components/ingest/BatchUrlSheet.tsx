@@ -64,14 +64,19 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
   const [errorList, setErrorList] = useState<Array<{ url: string; message: string }>>([]);
   const [fatalError, setFatalError] = useState<string | null>(null);
 
-  const parsedUrls = useMemo(
-    () =>
-      urlInput
-        .split(/\n+/)
-        .map((line) => line.trim())
-        .filter((line) => /^https?:\/\//i.test(line)),
-    [urlInput]
-  );
+  const parsedUrls = useMemo(() => {
+    const matches = urlInput.match(/https?:\/\/[^\s"'<>\]）），。；;]+/gi) ?? [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const raw of matches) {
+      const cleaned = raw.replace(/[.,;:!?)\]}]+$/, '');
+      if (cleaned && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        out.push(cleaned);
+      }
+    }
+    return out;
+  }, [urlInput]);
 
   const handleRun = async (forceOfflineDemo = false) => {
     if (parsedUrls.length === 0) return;
@@ -167,7 +172,7 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
               网页链接批量导入
             </Text>
             <Text style={[styles.sub, { color: theme.textMuted }]}>
-              每行粘贴一条链接，自动识别小红书 / X / 微信 / arXiv / 博客并批量重构
+              支持整段粘贴微信文件传输助手聊天记录、小红书口令或多条网页链接，自动提取去重并归入专辑
             </Text>
           </View>
         </View>

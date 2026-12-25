@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import {
+  BookMarked,
   BookOpen,
   ChevronRight,
   Compass,
@@ -104,14 +105,19 @@ export const AdaptiveShell: React.FC<AdaptiveShellProps> = ({ children }) => {
         style={[
           styles.sidebar,
           {
-            backgroundColor: theme.surfaceMuted,
-            borderRightColor: theme.border,
+            backgroundColor: theme.sidebarBg,
+            borderRightColor: theme.borderSubtle,
           },
         ]}
       >
         <View style={styles.brandRow}>
-          <View style={[styles.brandMark, { backgroundColor: theme.accent }]}>
-            <Text style={styles.brandMarkText}>拾</Text>
+          <View
+            style={[
+              styles.brandMark,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <BookMarked size={17} color={theme.accent} strokeWidth={1.9} />
           </View>
           <View>
             <Text
@@ -120,10 +126,10 @@ export const AdaptiveShell: React.FC<AdaptiveShellProps> = ({ children }) => {
                 { color: theme.text, fontFamily: FONTS.serif },
               ]}
             >
-              Folio · 拾页
+              Folio
             </Text>
             <Text style={[styles.brandSub, { color: theme.textMuted }]}>
-              我的 AI 暖纸专栏
+              拾页 · AI 暖纸专栏
             </Text>
           </View>
         </View>
@@ -274,12 +280,17 @@ export const AdaptiveShell: React.FC<AdaptiveShellProps> = ({ children }) => {
           </Pressable>
         </ScrollView>
 
-        {/* 底部阅读状态 + 主题快切 */}
-        <View style={[styles.sidebarFooter, { borderTopColor: theme.border }]}>
-          <Text style={[styles.footerStat, { color: theme.textSecondary }]}>
-            累计深度消化 {digestedCount} / {documents.length} 篇
+        {/* 底部阅读状态 + Apple/Claude 一体式 Segmented Control 主题快切 */}
+        <View style={[styles.sidebarFooter, { borderTopColor: theme.borderSubtle }]}>
+          <Text style={[styles.footerStat, { color: theme.textMuted }]}>
+            已深度消化 {digestedCount} / {documents.length} 篇
           </Text>
-          <View style={styles.themeRow}>
+          <View
+            style={[
+              styles.themeSegmentTrack,
+              { backgroundColor: theme.surfaceHover },
+            ]}
+          >
             {(['paper', 'sepia', 'charcoal'] as ThemeId[]).map((tid) => {
               const t = THEMES[tid];
               const active = prefs.themeId === tid;
@@ -288,10 +299,11 @@ export const AdaptiveShell: React.FC<AdaptiveShellProps> = ({ children }) => {
                   key={tid}
                   onPress={() => setThemeId(tid)}
                   style={[
-                    styles.themeChip,
-                    {
-                      backgroundColor: active ? theme.surface : 'transparent',
-                      borderColor: active ? theme.accent : theme.border,
+                    styles.themeSegmentItem,
+                    active && {
+                      backgroundColor: theme.surface,
+                      borderColor: theme.border,
+                      borderWidth: 1,
                     },
                   ]}
                 >
@@ -304,7 +316,10 @@ export const AdaptiveShell: React.FC<AdaptiveShellProps> = ({ children }) => {
                   <Text
                     style={[
                       styles.themeChipText,
-                      { color: active ? theme.text : theme.textSecondary },
+                      {
+                        color: active ? theme.text : theme.textSecondary,
+                        fontWeight: active ? '600' : '500',
+                      },
                     ]}
                   >
                     {t.label}
@@ -331,16 +346,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
   },
   sidebar: {
-    width: 264,
+    width: 248,
     borderRightWidth: 1,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingTop: 22,
     paddingBottom: 16,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
+    gap: 10,
     paddingHorizontal: 4,
     marginBottom: 18,
   },
@@ -348,18 +363,14 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 10,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandMarkText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '700',
-  },
   brandTitle: {
-    fontSize: 17,
+    fontSize: 18,
     fontWeight: '700',
-    letterSpacing: 0.2,
+    letterSpacing: -0.2,
   },
   brandSub: {
     fontSize: 11.5,
@@ -475,29 +486,29 @@ const styles = StyleSheet.create({
   footerStat: {
     fontSize: 12,
   },
-  themeRow: {
+  themeSegmentTrack: {
     flexDirection: 'row',
-    gap: 6,
+    padding: 3,
+    borderRadius: 10,
+    gap: 2,
   },
-  themeChip: {
+  themeSegmentItem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+    gap: 4.5,
+    paddingVertical: 5.5,
+    borderRadius: 7.5,
   },
   themeDot: {
-    width: 10,
-    height: 10,
+    width: 9,
+    height: 9,
     borderRadius: 5,
     borderWidth: 1,
   },
   themeChipText: {
     fontSize: 11.5,
-    fontWeight: '500',
   },
   desktopMain: {
     flex: 1,

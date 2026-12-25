@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0%20Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node 22 Zero-Dep](https://img.shields.io/badge/Ingest%20Engine-Node%2022%20Zero--Dep-4B7A57?style=flat-square)](./server/ingest-server.mjs)
 
-[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [观看 1080p 产品短片](https://jackeyloveseven.github.io/folio/#cinema) · [系统架构](./docs/ARCHITECTURE.md) · [PC 端知识提炼 Skill 规范](./docs/KNOWLEDGE_SYNTHESIS_SKILL.md) · [迭代路线图](./docs/ROADMAP.md)
+[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [下载双端发行版（Releases）](https://github.com/jackeyloveseven/folio/releases) · [观看 1080p 产品短片](https://jackeyloveseven.github.io/folio/#cinema) · [系统架构](./docs/ARCHITECTURE.md) · [PC 端知识提炼 Skill 规范](./docs/KNOWLEDGE_SYNTHESIS_SKILL.md) · [迭代路线图](./docs/ROADMAP.md)
 
 <br/>
 
@@ -45,24 +45,18 @@
 - 基于 **Expo SDK 58 + Expo Router + React Native Universal**，同一套代码编译为 **Android 原生 App** 与 **PC 桌面端 Web**。
 - 自建原生内容块排版引擎（**Unified Block AST**），支持 `hero_gallery`（手指横滑多图画廊 + Lightbox）、`thread_step`（X 长推融合流）、`bilingual`（手机逐段对照 / PC 50/50 左右分栏）、`figure`、`code`、`formula`、`key_table`、`quote`、`callout`。
 
-### 2. Claude 暖纸感 × Substack 手机端精修体验
-- **三套语义色板**：默认暖纸（`#FAF8F4` + 赤陶 `#C96442`）、羊皮护眼（`#F3EBD8`）、暖炭夜读（`#1A1816`），连同内置 SVG 架构图自动响应主题色。
-- **中英文混排字体栈**：Web 端加载 `Newsreader` + `Noto Serif SC` + `Inter`，支持一键切换衬线/无衬线、字号与行距。
-- **Substack 级手势与克制节奏**：
-  - 手机端首页采用无框极细分割线 `Editorial` 社论流，告别盒套盒的视觉疲劳；
-  - 阅读页下滑平滑淡隐顶栏、上滑弹簧浮现；
-  - 排版面板、Claude 伴读抽屉、收录中心在手机端均为跟手阻尼拖拽底部抽屉（`DraggableSheet`）；
-  - 卡片按压微弹簧（`SpringPressable`）与轻量触觉反馈（`Vibration`）。
+### 2. Claude 暖纸感 × Substack × X 三层渐进披露架构
+拒绝把所有筛选、标签、教程和工具按钮平铺在第一屏，整站按 **L1 → L2 → L3** 严格分层：
+- **L1 静态阅读面（UI/UX Pro Max 2.0 刊物美学）**：极简报头、X/Substack 下划线视角切换（`精选 / 待读 / 已消化`）；首条文章呈现「头条画报封面卡」（极简纯矢量抽象艺术封面 `EditorialArtwork` + 半透明主题微标 + 衬线大标题 + 阅读进度），其余次条全端采用极净无盒发丝分割 `Editorial` 社论流（6.5px 语义色点 + 1:1 矢量缩略图，彻底告别缩微蚂蚁字与重盒堆叠）；桌面左栏采用精致 `BookMarked` 矢量徽章与 Apple/Claude 一体式 Segmented Control 主题滑块；知识体系采用柔和纸面投影的双列精装书脊卡。
+- **L2 上下文浮层**：正文滚过主标题后顶栏静静浮现短标题；移动端悬浮底部 **Reading Dock**（下滑淡隐 / 上滑回弹，拇指区直达目录、双语与问 Claude）；轻触任意段落浮现高亮/批注/问 Claude 胶囊条；段落内联批注默认收敛为 1 行微标，点击按需展开；X Thread 以左细竖线连贯呈现，Lightbox 支持多图左右翻页与点背板关闭。
+- **L3 专注工作台抽屉（跨端自适应 `DraggableSheet`）**：移动端为跟手阻尼底抽屉，PC 宽屏（`>= 920px`）自动切为居中精致浮窗，承载真实平滑跳转的章节目录（TOC）、带实时排版预览卡的排版面板、来源筛选与更多阅读动作；PC 阅读器采用左导航 | 中文章（含专属顶栏与无框刊头页眉）| 右贯通 Claude 伴读栏三栏规范，支持 `t`（目录）/ `a`（排版）/ `c`（伴读）/ `Esc`（收起）快捷键。
+- **笔记 → 原段落精准回跳闭环**：在「高亮与笔记」点击任意来源溯源，自动平滑滚至原文对应段落并点亮暖赤陶左标线与批注。
+- **三套 WCAG AA 高对比语义色板 & 字体栈**：默认暖纸（`#F9F7F2` / 墨黑 `#141210` / 赤陶 `#C45A3B`）、羊皮护眼（`#F2EAD7`）、暖炭夜读（`#141210` / `#F2EDE5` / 柔和赤陶 `#E07A57`）；全站统一 1.8–1.9px Lucide 矢量线性图标，Web 端加载 `Newsreader` + `Noto Serif SC` + `Inter`。
 
-### 3. 分层「来源体系（Sources Hub）」与零依赖多平台抓取
-告别把所有工具按钮扁平堆在阅读首页的做法，将内容采集收口至独立一级页面 `来源体系（/sources）`，按 **4 个递进区块**组织：
-1. **平台账号与收藏源**：小红书（本机 Cookie 绑定绕过登录墙）、X/Twitter（FxTwitter 零登录直抓 + 书签会话扩展）、微信（公众号洗版 + 防盗链代理），点击单卡进入各自专属向导；凭据仅存本机 `server/data/sources.local.json`（已被 `.gitignore` 严格排除，永不明文回显）。
-2. **专项导入工作台**：
-   - **网页链接批量导入**：多行粘贴自动识别平台徽章、指定专辑并逐条反馈结果；
-   - **PDF & arXiv 论文导入**：支持本地 `.pdf` 上传解压文本流流体化重排，或输入 arXiv 编号走 `ar5iv` HTML 双语阅读；
-   - **文本 / 分享口令快录**：应对强风控场景的零阻碍兜底入口。
-3. **本地引擎与 MCP 抓取桥接**：统一管理 `:8787` 本地服务（支持局域网手机联动）及 Firecrawl / 自定义 HTTP MCP 抓取回退通道。
-4. **导入队列与日志**：集中查看最近抓取成功/失败记录与一键跳转阅读。
+### 3. 双视角「来源体系（Sources Hub）」与零依赖多平台抓取
+将所有采集与引擎配置收口至一级页面 `来源体系（/sources）`，以 X/Claude Settings 风格下划线双视角分层组织：
+1. **视角一 · 平台与导入**：单一分组列表清晰呈现 3 大平台收藏源（小红书本机 Cookie / X 公开推文直抓 / 微信洗版与防盗链代理）与 3 大专项导入通道（网页链接批量导入 / PDF & arXiv 论文导入 / 文本与口令兜底快录），点选具体行再进入专属 L3 向导抽屉；凭据仅存本机 `server/data/sources.local.json`（已被 `.gitignore` 严格排除，永不明文回显）。
+2. **视角二 · 引擎与日志**：本地抓取引擎（`:8787`，现已内置同源托管 `dist/` 桌面前端）、Firecrawl / 自定义 HTTP MCP 抓取桥接配置，以及本次会话导入明细日志。
 
 内置纯 Node 22 原生服务 `server/ingest-server.mjs`（无需安装任何额外后端依赖）：
 
@@ -122,7 +116,17 @@ flowchart TB
 
 ---
 
-## 快速启动
+## 直接下载（GitHub Releases）
+
+前往 [**Releases 页面**](https://github.com/jackeyloveseven/folio/releases) 直接获取预构建双端发行版：
+
+- **Android 安卓端（`Folio-Android-*.apk`）**：已签名的独立原生 Release APK（内置完整 React Native 引擎与离线 JS Bundle），下载到手机直接安装即可使用，无需 Expo Go。
+- **Windows 电脑端（`Folio-Desktop-Windows-*.zip`）**：已内置生产构建前端与本地全平台抓取引擎，解压后双击 `Folio-无黑框启动.vbs`（或 `启动 Folio 拾页.bat`），将以独立无地址栏原生桌面窗口启动（仅需本机 Node.js 20+）。
+- **macOS / Linux 电脑端（`Folio-Desktop-macOS-Linux-*.tar.gz`）**：解压后运行 `bash start-folio.sh` 即可同源启动。
+
+---
+
+## 开发模式启动
 
 ### 环境要求
 - **Node.js 20+**（推荐使用 **Node.js 22+**，内置 `fetch` 零依赖运行本地抓取服务）
@@ -202,8 +206,8 @@ folio/
 ## 迭代路线图
 
 - [x] **Phase 1**：Expo SDK 58 原生跨端原型、暖纸/羊皮/暖炭三主题、Block AST 引擎、7+2 专辑与 Diffusion RL 演进知识页
-- [x] **Phase 1.5**：严肃对标 Substack 的手机端精修（Editorial 无框流、沉浸顶栏、跟手阻尼抽屉、横滑画廊、字体与触觉反馈）
-- [x] **Phase 2（本地闭环）**：零依赖多平台抓取服务（微信/X/小红书/arXiv/博客 + 防盗链图片代理 + 文本快录 + 本地持久化）
+- [x] **Phase 1.5**：Substack × X × Claude 三层渐进披露阅读架构全量精修（Editorial 无框流、悬浮 Reading Dock、笔记回跳原段落定位、桌面三栏严格归属与阅读快捷键、跨端自适应 `DraggableSheet`、双视角来源体系）
+- [x] **Phase 2（本地闭环 & 双端发行）**：零依赖多平台抓取服务（内置同源 `dist/` 桌面托管 + 微信/X/小红书/arXiv/PDF + 防盗链图片代理 + MCP 桥接）、1080p 概念短片与 GitHub Pages 互动官网、GitHub Releases 安卓原生 APK 与电脑端便携包
 - [ ] **Phase 2（批量采集）**：Chrome/Edge 极简收藏夹批量导出插件 + 可选 Cloudflare D1/R2 云同步
 - [ ] **Phase 3**：落地 PC 端 Claude Code Skill `folio-synthesize`，实现按板块增量提炼知识体系与静态站点导出
 - [ ] **Phase 4**：接入 Android `expo-share-intent` 系统分享静默入库 + EAS Build 打包发布

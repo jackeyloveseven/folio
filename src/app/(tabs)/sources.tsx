@@ -11,12 +11,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   AlertCircle,
+  AtSign,
+  Bookmark,
   BookOpenText,
   CheckCircle2,
   ChevronRight,
   ClipboardPaste,
   Cpu,
   Link2,
+  MessageCircle,
   RefreshCw,
   Wifi,
   WifiOff,
@@ -57,21 +60,25 @@ export default function SourcesScreen() {
     id: PlatformAccountId;
     title: string;
     role: string;
+    icon: typeof Bookmark;
   }> = [
     {
       id: 'xiaohongshu',
       title: '小红书收藏夹',
       role: '本机登录态 · 多图画廊 · 口令快录',
+      icon: Bookmark,
     },
     {
       id: 'x_thread',
       title: 'X (Twitter) 书签',
       role: '公开长推零登录直抓 · 书签会话',
+      icon: AtSign,
     },
     {
       id: 'wechat',
       title: '微信公众号与转发',
       role: '正文洗版 · 内置图片防盗链代理',
+      icon: MessageCircle,
     },
   ];
 
@@ -210,6 +217,8 @@ export default function SourcesScreen() {
                 {platformRows.map((item, idx) => {
                   const status = sourcesOverview[item.id];
                   const meta = SOURCE_META[item.id];
+                  const Icon = item.icon;
+                  const softBg = theme.isDark ? meta.softDark : meta.softLight;
                   const isLast = idx === platformRows.length - 1;
                   return (
                     <Pressable
@@ -229,11 +238,15 @@ export default function SourcesScreen() {
                     >
                       <View
                         style={[
-                          styles.brandBadge,
-                          { backgroundColor: meta.tint },
+                          styles.iconSquare,
+                          { backgroundColor: softBg },
                         ]}
                       >
-                        <Text style={styles.brandBadgeText}>{meta.short}</Text>
+                        <Icon
+                          size={16}
+                          color={theme.isDark ? theme.text : meta.tint}
+                          strokeWidth={1.85}
+                        />
                       </View>
                       <View style={{ flex: 1, gap: 2 }}>
                         <Text
@@ -618,22 +631,10 @@ const styles = StyleSheet.create({
     paddingVertical: 13.5,
     paddingHorizontal: 14,
   },
-  brandBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  brandBadgeText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
   iconSquare: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -327,10 +327,15 @@ const styles = StyleSheet.create({
     gap: 0,
   },
   noteCard: {
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 15,
     padding: 18,
     gap: 11,
+    shadowColor: '#181410',
+    shadowOpacity: 0.038,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 1,
   },
   editorialNoteRow: {
     borderBottomWidth: 1,

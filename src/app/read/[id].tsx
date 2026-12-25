@@ -196,7 +196,6 @@ export default function ReaderScreen() {
   if (!doc) return null;
 
   const sourceMeta = SOURCE_META[doc.source];
-  const sourceSoft = theme.isDark ? sourceMeta.softDark : sourceMeta.softLight;
   const bodyFontFamily = prefs.fontStyle === 'serif' ? FONTS.serif : FONTS.sans;
   const useWideReadingColumn =
     isDesktop && doc.hasBilingual && prefs.bilingualMode === 'split';
@@ -430,22 +429,20 @@ export default function ReaderScreen() {
               {/* Substack 杂志级报头 */}
               <View style={styles.masthead}>
                 <View style={styles.sourceRow}>
-                  <View style={[styles.sourceBadge, { backgroundColor: sourceSoft }]}>
-                    <View
-                      style={[styles.sourceDot, { backgroundColor: sourceMeta.tint }]}
-                    />
-                    <Text
-                      style={[
-                        styles.sourceBadgeText,
-                        { color: theme.isDark ? theme.text : sourceMeta.tint },
-                      ]}
-                    >
-                      {doc.sourceAccountLabel}
-                    </Text>
-                  </View>
+                  <View
+                    style={[styles.sourceDot, { backgroundColor: sourceMeta.tint }]}
+                  />
+                  <Text
+                    style={[
+                      styles.sourceBadgeText,
+                      { color: theme.isDark ? theme.textSecondary : sourceMeta.tint },
+                    ]}
+                  >
+                    {doc.sourceAccountLabel}
+                  </Text>
                   {!doc.sourceAccountLabel.includes(doc.topic) && (
                     <Text style={[styles.topicPill, { color: theme.textMuted }]}>
-                      {doc.topic}
+                      · {doc.topic}
                     </Text>
                   )}
                 </View>

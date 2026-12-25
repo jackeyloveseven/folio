@@ -236,13 +236,14 @@ export default function TodayFeedScreen() {
               </Text>
             </View>
           ) : (
-            <View style={isDesktop ? styles.feedList : styles.editorialFeedList}>
-              {filteredDocs.map((doc) => (
+            <View style={styles.editorialFeedList}>
+              {filteredDocs.map((doc, idx) => (
                 <ArticleCard
                   key={doc.id}
                   doc={doc}
                   theme={theme}
-                  editorial={!isDesktop}
+                  featured={idx === 0 && scope === 'all' && sourceFilter === 'all'}
+                  editorial
                   onPress={() =>
                     router.push({ pathname: '/read/[id]', params: { id: doc.id } })
                   }

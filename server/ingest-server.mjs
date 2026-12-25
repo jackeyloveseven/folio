@@ -9,7 +9,59 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'documents.json');
 const SOURCES_FILE = path.join(DATA_DIR, 'sources.local.json');
+const WEB_DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const PORT = Number(process.env.FOLIO_PORT || 8787);
+
+const STATIC_MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+};
+
+function tryServeDesktopStatic(req, res, pathname) {
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || pathname.startsWith('/api/')) {
+    return false;
+  }
+  const indexFile = path.join(WEB_DIST_DIR, 'index.html');
+  if (!fs.existsSync(indexFile)) {
+    return false;
+  }
+  const cleanPath = decodeURIComponent(pathname).replace(/^\/+/, '');
+  const candidate = path.resolve(WEB_DIST_DIR, cleanPath || 'index.html');
+  const isInsideDist =
+    candidate === WEB_DIST_DIR || candidate.startsWith(WEB_DIST_DIR + path.sep);
+  let targetFile = isInsideDist && fs.existsSync(candidate) && fs.statSync(candidate).isFile()
+    ? candidate
+    : null;
+  if (!targetFile && !path.extname(cleanPath)) {
+    targetFile = indexFile;
+  }
+  if (!targetFile) {
+    return false;
+  }
+  const ext = path.extname(targetFile).toLowerCase();
+  res.writeHead(200, {
+    'Content-Type': STATIC_MIME[ext] || 'application/octet-stream',
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=86400',
+  });
+  if (req.method === 'HEAD') {
+    res.end();
+    return true;
+  }
+  fs.createReadStream(targetFile).pipe(res);
+  return true;
+}
 
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -1265,6 +1317,10 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req, 14 * 1024 * 1024);
       const doc = ingestPdfDocument(body);
       return sendJson(res, 200, { document: doc });
+    }
+
+    if (tryServeDesktopStatic(req, res, reqUrl.pathname)) {
+      return;
     }
 
     sendJson(res, 404, { error: 'Not Found' });
