@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Folio · 拾页 — Claude 暖纸感原生跨端 AI 知识聚合与阅读器</title>
+  <meta name="description" content="将小红书收藏夹、X 书签、微信公众号、博客与 arXiv/PDF 论文彻底清洗重构为 Claude 暖纸 × Substack 专栏级原生阅读与个人知识库。" />
+  <meta property="og:title" content="Folio · 拾页 — 把吃灰的 AI 收藏，重排成看得进去的暖纸专栏" />
+  <meta property="og:description" content="Android + PC 原生跨端 · 零依赖本地抓取引擎 · 分层来源体系 · 务实演进知识库" />
+  <meta property="og:image" content="assets/folio-poster.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root, html[data-theme="paper"] {
+      --bg: #FAF8F4;
+      --bg-elev: rgba(255, 255, 255, 0.78);
+      --surface: #FFFFFF;
+      --surface-muted: #F2EFE9;
+      --border: #E5DFD5;
+      --border-strong: #D6CEC0;
+      --text: #1F1D1A;
+      --text-sec: #564F47;
+      --text-muted: #8A8177;
+      --accent: #C96442;
+      --accent-deep: #A24A2D;
+      --accent-soft: #F7EAE4;
+      --accent-glow: rgba(201, 100, 66, 0.22);
+      --gold-glow: rgba(231, 200, 119, 0.28);
+      --jade-glow: rgba(62, 124, 89, 0.16);
+      --highlight: #FCF1D4;
+      --highlight-bar: #E7C877;
+      --success: #3E7C59;
+      --success-soft: #EAF4EE;
+      --shadow-sm: 0 6px 20px rgba(31, 29, 26, 0.05);
+      --shadow-lg: 0 28px 80px rgba(31, 29, 26, 0.11);
+      --code-bg: #1F1D1A;
+      --code-fg: #F5F1EA;
+      --serif: "Newsreader", "Noto Serif SC", Georgia, "Songti SC", serif;
+      --sans: "Inter", "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif;
+      --mono: "JetBrains Mono", Consolas, monospace;
+    }
+
+    html[data-theme="sepia"] {
+      --bg: #F3EBD8;
+      --bg-elev: rgba(251, 246, 233, 0.84);
+      --surface: #FBF6E9;
+      --surface-muted: #E9DEC5;
+      --border: #DDD0B4;
+      --border-strong: #CBBBA0;
+      --text: #2B2318;
+      --text-sec: #5D4F3B;
+      --text-muted: #84745C;
+      --accent: #B85735;
+      --accent-deep: #913F23;
+      --accent-soft: #EFE0CB;
+      --accent-glow: rgba(184, 87, 53, 0.24);
+      --gold-glow: rgba(212, 169, 89, 0.28);
+      --jade-glow: rgba(62, 124, 89, 0.18);
+      --highlight: #F5E1A8;
+      --highlight-bar: #C9A652;
+      --success: #346B4C;
+      --success-soft: #E5EBD9;
+      --shadow-sm: 0 6px 20px rgba(43, 35, 24, 0.07);
+      --shadow-lg: 0 28px 80px rgba(43, 35, 24, 0.14);
+      --code-bg: #2B2318;
+      --code-fg: #F7EFE0;
+    }
+
+    html[data-theme="charcoal"] {
+      --bg: #161412;
+      --bg-elev: rgba(30, 27, 24, 0.82);
+      --surface: #211E1B;
+      --surface-muted: #2A2622;
+      --border: #38332D;
+      --border-strong: #4A433B;
+      --text: #EFEAE2;
+      --text-sec: #B7AFA5;
+      --text-muted: #857D73;
+      --accent: #DE7C5B;
+      --accent-deep: #F0987A;
+      --accent-soft: #352520;
+      --accent-glow: rgba(222, 124, 91, 0.24);
+      --gold-glow: rgba(231, 200, 119, 0.14);
+      --jade-glow: rgba(94, 179, 131, 0.15);
+      --highlight: rgba(231, 200, 119, 0.18);
+      --highlight-bar: #D8B55B;
+      --success: #64B887;
+      --success-soft: rgba(100, 184, 135, 0.15);
+      --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.34);
+      --shadow-lg: 0 32px 90px rgba(0, 0, 0, 0.56);
+      --code-bg: #0F0E0D;
+      --code-fg: #EFEAE2;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.72;
+      overflow-x: hidden;
+      transition: background 0.45s ease, color 0.35s ease;
+    }
+
+    /* 背景动态流体 Canvas 与微纸纤维纹理 */
+    #ambient-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -2;
+      pointer-events: none;
+    }
+    .paper-grain {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* 顶部超细阅读进度丝线 */
+    #scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #E7B26B);
+      z-index: 120;
+      transition: width 0.08s linear;
+    }
+
+    /* 悬浮毛玻璃导航栏 */
+    header.nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: var(--text);
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(140deg, var(--accent), var(--accent-deep));
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--serif);
+      font-size: 19px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px var(--accent-glow);
+    }
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .nav-links a {
+      color: var(--text-sec);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--accent); }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .theme-dock {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+    }
+    .theme-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-sec);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .theme-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .nav-gh {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--text);
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.2s ease, opacity 0.2s;
+    }
+    .nav-gh:hover { transform: translateY(-1px); opacity: 0.9; }
+
+    /* 公共布局与动效 */
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    section {
+      padding: 96px 0;
+      position: relative;
+    }
+    .section-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    .section-title {
+      font-family: var(--serif);
+      font-size: clamp(30px, 4.4vw, 48px);
+      line-height: 1.18;
+      letter-spacing: -0.02em;
+      margin-bottom: 16px;
+    }
+    .section-desc {
+      max-width: 680px;
+      font-size: 17px;
+      color: var(--text-sec);
+      margin-bottom: 42px;
+    }
+    .reveal {
+      opacity: 0;
+      transform: translateY(28px);
+      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* 卡片鼠标光晕 */
+    .glow-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      overflow: hidden;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s, box-shadow 0.28s;
+    }
+    .glow-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(460px circle at var(--mx, 50%) var(--my, 50%), var(--accent-glow), transparent 46%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+    .glow-card:hover::before { opacity: 0.7; }
+    .glow-card:hover {
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-sm);
+      transform: translateY(-2px);
+    }
+
+    /* HERO 首屏 */
+    .hero {
+      padding: 78px 0 64px;
+      text-align: center;
+    }
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      color: var(--accent-deep);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 0 var(--accent-glow);
+      animation: pulse 2.2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(201,100,66,0.55); }
+      70% { box-shadow: 0 0 0 11px rgba(201,100,66,0); }
+      100% { box-shadow: 0 0 0 0 rgba(201,100,66,0); }
+    }
+    .hero h1 {
+      font-family: var(--serif);
+      font-size: clamp(36px, 5.1vw, 64px);
+      line-height: 1.14;
+      letter-spacing: -0.024em;
+      max-width: 1020px;
+      margin: 0 auto 22px;
+    }
+    .hero-accent {
+      background: linear-gradient(120deg, var(--accent) 10%, #D99252 65%, var(--accent-deep));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .hero-sub {
+      max-width: 720px;
+      margin: 0 auto 34px;
+      font-size: clamp(16px, 2vw, 19.5px);
+      color: var(--text-sec);
+      line-height: 1.78;
+    }
+    .cta-group {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 42px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 14px 26px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, background 0.2s;
+    }
+    .btn:active { transform: scale(0.975); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-deep));
+      color: #fff;
+      box-shadow: 0 14px 34px var(--accent-glow);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 18px 42px var(--accent-glow); }
+    .btn-ghost {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
+
+    /* 关键指标丝带 */
+    .metrics-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      max-width: 1000px;
+      margin: 0 auto 56px;
+    }
+    .metric-pill {
+      background: var(--bg-elev);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 14px;
+      text-align: center;
+    }
+    .metric-val {
+      font-family: var(--serif);
+      font-size: 27px;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1.15;
+    }
+    .metric-lab {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* 影院级视频剧场 */
+    .cinema-shell {
+      max-width: 1040px;
+      margin: 0 auto;
+      border-radius: 28px;
+      padding: 14px;
+      background: linear-gradient(145deg, var(--surface), var(--surface-muted));
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow-lg);
+      text-align: left;
+    }
+    .cinema-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px 14px;
+      font-size: 13px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .cinema-dots { display: flex; gap: 7px; align-items: center; }
+    .cinema-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; background: var(--border-strong); }
+    .cinema-dots i:first-child { background: #E3785A; }
+    .cinema-dots i:nth-child(2) { background: #E7B960; }
+    .cinema-dots i:nth-child(3) { background: #5CA47B; }
+    .video-frame {
+      position: relative;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #1A1816;
+      aspect-ratio: 16 / 9;
+      border: 1px solid var(--border);
+    }
+    .video-frame video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+    .video-overlay-play {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, rgba(26,24,22,0.18), rgba(26,24,22,0.52));
+      cursor: pointer;
+      transition: opacity 0.3s ease;
+    }
+    .video-overlay-play.hidden { opacity: 0; pointer-events: none; }
+    .play-orb {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: rgba(250, 248, 244, 0.94);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s ease;
+    }
+    .video-overlay-play:hover .play-orb { transform: scale(1.08); }
+    .chapter-bar {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      padding: 14px 4px 2px;
+    }
+    .chap-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-sec);
+      border-radius: 12px;
+      padding: 10px 10px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .chap-btn:hover, .chap-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text);
+    }
+    .chap-btn small {
+      display: block;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+    .chap-btn span {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 一秒洗版实验室 */
+    .lab-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .lab-tab {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-sec);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+    .lab-tab.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: 0 8px 22px var(--accent-glow);
+    }
+    .lab-stage {
+      display: grid;
+      grid-template-columns: 0.92fr auto 1.18fr;
+      gap: 20px;
+      align-items: stretch;
+    }
+    .lab-box {
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+    }
+    .lab-box.raw-box {
+      background: var(--surface-muted);
+      border-style: dashed;
+    }
+    .lab-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 99px;
+      margin-bottom: 14px;
+      width: fit-content;
+    }
+    .noise-banner {
+      background: rgba(216, 75, 75, 0.12);
+      border: 1px dashed rgba(216, 75, 75, 0.4);
+      color: #B43F3F;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-bottom: 12px;
+    }
+    .lab-middle {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 0 4px;
+    }
+    .transform-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 22px;
+      border: none;
+      background: linear-gradient(140deg, var(--accent), var(--accent-deep));
+      color: #fff;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 16px 36px var(--accent-glow);
+      transition: transform 0.25s ease;
+    }
+    .transform-btn:hover { transform: scale(1.08) rotate(6deg); }
+    .pipe-steps {
+      list-style: none;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pipe-steps li.lit { color: var(--accent); font-weight: 700; }
+
+    .rebuilt-p {
+      font-size: 15.5px;
+      line-height: 1.82;
+      color: var(--text-sec);
+      padding: 10px 14px;
+      border-radius: 12px;
+      margin: 8px -14px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s;
+      border-left: 3px solid transparent;
+    }
+    .rebuilt-p:hover { background: var(--surface-muted); }
+    .rebuilt-p.highlighted {
+      background: var(--highlight);
+      border-left-color: var(--highlight-bar);
+      color: var(--text);
+    }
+    .ai-popover {
+      margin-top: 12px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--text);
+    }
+
+    /* PC + Android 双端联动舞台 */
+    .stage-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .dual-stage {
+      display: grid;
+      grid-template-columns: 1.55fr 0.72fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .pc-frame {
+      border-radius: 24px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .pc-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .pc-body {
+      display: grid;
+      grid-template-columns: 170px 1fr;
+      min-height: 410px;
+    }
+    .pc-sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--surface-muted);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .pc-nav {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-sec);
+      cursor: pointer;
+    }
+    .pc-nav.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .pc-content {
+      padding: 24px 28px;
+      background: var(--bg);
+    }
+    .phone-frame {
+      max-width: 320px;
+      width: 100%;
+      margin: 0 auto;
+      border-radius: 38px;
+      border: 6px solid #262320;
+      background: var(--bg);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+    }
+    .phone-notch {
+      width: 96px;
+      height: 18px;
+      background: #262320;
+      border-radius: 0 0 12px 12px;
+      margin: 0 auto;
+    }
+    .phone-screen {
+      padding: 16px 18px 14px;
+      min-height: 400px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .phone-tabbar {
+      display: flex;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      margin-top: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .phone-tabbar span.active { color: var(--accent); }
+
+    /* 可交互 Diffusion RL 演进图谱 */
+    .graph-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      padding: 32px;
+      box-shadow: var(--shadow-sm);
+    }
+    .graph-svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin-bottom: 26px;
+    }
+    .graph-node {
+      cursor: pointer;
+      transition: transform 0.25s ease, filter 0.25s ease;
+    }
+    .graph-node:hover { filter: drop-shadow(0 10px 24px rgba(201,100,66,0.22)); }
+    .flow-dash {
+      stroke-dasharray: 8 8;
+      animation: flowMove 1.4s linear infinite;
+    }
+    @keyframes flowMove {
+      from { stroke-dashoffset: 32; }
+      to { stroke-dashoffset: 0; }
+    }
+    .node-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .nd-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .nd-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      margin-bottom: 6px;
+    }
+    .nd-card p { font-size: 14px; color: var(--text-sec); line-height: 1.65; }
+
+    /* 四区块来源体系 & 持续迭代路线图 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+    }
+    .hub-item { padding: 28px; }
+    .hub-idx {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    .hub-item h3 {
+      font-family: var(--serif);
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+    .hub-item p { font-size: 14.5px; color: var(--text-sec); margin-bottom: 14px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .chip {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: var(--surface-muted);
+      color: var(--text-sec);
+      border: 1px solid var(--border);
+    }
+
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .rm-card { padding: 22px; }
+    .rm-status {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 12px;
+    }
+    .rm-done { background: var(--success-soft); color: var(--success); }
+    .rm-next { background: var(--accent-soft); color: var(--accent-deep); }
+    .rm-plan { background: var(--surface-muted); color: var(--text-muted); }
+    .rm-card h4 { font-family: var(--serif); font-size: 20px; margin-bottom: 8px; }
+    .rm-card p { font-size: 13.5px; color: var(--text-sec); }
+
+    /* 启动命令块 */
+    .cmd-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+    .cmd-card {
+      background: var(--code-bg);
+      color: var(--code-fg);
+      border-radius: 20px;
+      padding: 22px 24px;
+      position: relative;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .cmd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 12.5px;
+      color: #B4ACA1;
+    }
+    .copy-btn {
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.07);
+      color: #FAF8F4;
+      border-radius: 8px;
+      padding: 4px 11px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+    .cmd-card pre {
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.75;
+      overflow-x: auto;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 44px 24px 64px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+    footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
+
+    @media (max-width: 980px) {
+      .nav-links { display: none; }
+      .metrics-bar, .node-detail-grid, .roadmap-grid { grid-template-columns: repeat(2, 1fr); }
+      .lab-stage, .dual-stage, .grid-2, .cmd-grid { grid-template-columns: 1fr; }
+      .chapter-bar { grid-template-columns: repeat(2, 1fr); }
+      .pc-body { grid-template-columns: 1fr; }
+      .pc-sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+    @media (max-width: 560px) {
+      .metrics-bar, .node-detail-grid, .roadmap-grid, .chapter-bar { grid-template-columns: 1fr; }
+      section { padding: 64px 0; }
+      .theme-btn { padding: 5px 9px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="scroll-progress"></div>
+  <canvas id="ambient-canvas"></canvas>
+  <div class="paper-grain"></div>
+
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark">拾</span>
+        <span class="brand-name">Folio · 拾页</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#cinema">产品短片</a>
+        <a href="#lab">洗版实验室</a>
+        <a href="#stage">双端联动</a>
+        <a href="#knowledge">知识图谱</a>
+        <a href="#sources">来源体系</a>
+        <a href="#roadmap">迭代目标</a>
+      </nav>
+      <div class="nav-right">
+        <div class="theme-dock" role="group" aria-label="主题切换">
+          <button class="theme-btn active" data-theme-set="paper">暖纸</button>
+          <button class="theme-btn" data-theme-set="sepia">羊皮</button>
+          <button class="theme-btn" data-theme-set="charcoal">暖炭</button>
+        </div>
+        <a class="nav-gh" href="https://github.com/jackeyloveseven/folio" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO + 影院级视频剧场 -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-eyebrow">
+          <span class="pulse-dot"></span>
+          <span>Android + PC 原生跨端 · Expo SDK 58 · 零依赖本地抓取</span>
+        </div>
+        <h1>
+          把吃灰的 AI 收藏，<br/>
+          重排成<span class="hero-accent">真正看得进去</span>的暖纸专栏
+        </h1>
+        <p class="hero-sub">
+          Folio（拾页）拒绝简陋书签夹与 WebView 套壳。它将小红书收藏夹、X 书签、微信公众号、海外博客与 arXiv / PDF 彻底清洗重构为
+          <strong>Claude 暖纸质感 × Substack 专栏节奏</strong> 的原生阅读与个人演进知识库。
+        </p>
+
+        <div class="cta-group">
+          <a class="btn btn-primary" href="#cinema" id="hero-watch-btn">▶ 观看 1080p 产品短片</a>
+          <a class="btn btn-ghost" href="#lab">⚡ 体验一秒洗版实验室</a>
+          <a class="btn btn-ghost" href="https://github.com/jackeyloveseven/folio" target="_blank" rel="noopener">★ 查看开源仓库</a>
+        </div>
+
+        <div class="metrics-bar reveal">
+          <div class="metric-pill">
+            <div class="metric-val">5 大源</div>
+            <div class="metric-lab">小红书 · X · 微信 · 博客 · arXiv/PDF</div>
+          </div>
+          <div class="metric-pill">
+            <div class="metric-val">7 + 2</div>
+            <div class="metric-lab">个人 AI 学习专辑 + 折叠生活灵感</div>
+          </div>
+          <div class="metric-pill">
+            <div class="metric-val">0 依赖</div>
+            <div class="metric-lab">Node 22 原生本地引擎 + 防盗链代理</div>
+          </div>
+          <div class="metric-pill">
+            <div class="metric-val">100%</div>
+            <div class="metric-lab">真原生视图 · 三套护眼语义主题</div>
+          </div>
+        </div>
+
+        <!-- 影院剧场 -->
+        <div class="cinema-shell reveal" id="cinema">
+          <div class="cinema-top">
+            <div class="cinema-dots"><i></i><i></i><i></i><span style="margin-left:8px;font-weight:600;color:var(--text);">Folio · 拾页 — 36s 官方概念短片（1080p · 原创暖纸钢琴配乐）</span></div>
+            <div style="display:flex;gap:12px;align-items:center;">
+              <button class="theme-btn active" id="toggle-mute-btn" style="border:1px solid var(--border);">🔊 声音：开</button>
+              <a href="assets/folio-intro.mp4" download style="color:var(--accent);font-weight:600;text-decoration:none;">下载 MP4 ↓</a>
+            </div>
+          </div>
+          <div class="video-frame">
+            <video id="intro-video" controls playsinline preload="metadata" poster="assets/folio-poster.jpg">
+              <source src="assets/folio-intro.mp4" type="video/mp4" />
+            </video>
+            <div class="video-overlay-play" id="video-overlay">
+              <div class="play-orb">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>
+              </div>
+            </div>
+          </div>
+          <div class="chapter-bar" id="chapter-bar">
+            <button class="chap-btn active" data-seek="0.2"><small>00:00</small><span>01 开篇破题</span></button>
+            <button class="chap-btn" data-seek="6.5"><small>00:06</small><span>02 混沌 → 秩序</span></button>
+            <button class="chap-btn" data-seek="13.5"><small>00:13</small><span>03 双端与三主题</span></button>
+            <button class="chap-btn" data-seek="20.5"><small>00:20</small><span>04 Diffusion RL 图谱</span></button>
+            <button class="chap-btn" data-seek="26.5"><small>00:26</small><span>05 四区块来源体系</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 王牌互动一：一秒洗版实验室 -->
+    <section id="lab">
+      <div class="container">
+        <div class="section-kicker">01 / LIVE RECONSTRUCTOR</div>
+        <h2 class="section-title">一秒洗版实验室：亲眼见证「混沌链接 → 暖纸专栏」</h2>
+        <p class="section-desc">
+          选择任意你平时最容易收藏吃灰的平台内容，点击中间的 <strong>AST 重构按钮</strong>，体验清洗广告、修复防盗链并重排为原生暖纸区块的效果；还可以在右侧<strong>直接点击任意段落</strong>触发暖黄高亮与 Claude 伴读追问。
+        </p>
+
+        <div class="lab-tabs" id="lab-tabs">
+          <button class="lab-tab active" data-source="xhs">小红书九宫格图文</button>
+          <button class="lab-tab" data-source="wechat">微信公众号长文</button>
+          <button class="lab-tab" data-source="x">X / Twitter 英文长推</button>
+          <button class="lab-tab" data-source="arxiv">arXiv 双栏 PDF 论文</button>
+        </div>
+
+        <div class="lab-stage reveal">
+          <!-- 左侧原始噪点 -->
+          <div class="lab-box raw-box" id="lab-raw"></div>
+
+          <!-- 中间 AST 转换器 -->
+          <div class="lab-middle">
+            <button class="transform-btn" id="run-reconstruct" title="重新运行洗版管线">⚡</button>
+            <ul class="pipe-steps" id="pipe-steps">
+              <li class="lit">01 平台嗅探</li>
+              <li class="lit">02 去噪洗版</li>
+              <li class="lit">03 图片代理</li>
+              <li class="lit">04 Block AST</li>
+            </ul>
+          </div>
+
+          <!-- 右侧 Folio 暖纸成品 -->
+          <div class="lab-box" id="lab-rebuilt"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 王牌互动二：PC 宽屏 × Android 双端联动舞台 -->
+    <section id="stage">
+      <div class="container">
+        <div class="section-kicker">02 / UNIVERSAL ARCHITECTURE</div>
+        <h2 class="section-title">同一套代码骨架，PC 深度沉淀 × Android 随手轻读</h2>
+        <p class="section-desc">
+          基于 Expo Router 单仓同构：宽屏 PC 自动切换「侧栏导航 + 680px 黄金行宽 + Claude 伴读侧栏」，Android 手机则呈现 Substack 级无框社论流、跟手抽屉与下滑淡隐顶栏。点击切换下方 4 大核心视图实时预览：
+        </p>
+
+        <div class="stage-switcher" id="stage-switcher">
+          <button class="lab-tab active" data-view="feed">今日轻读（无框社论流）</button>
+          <button class="lab-tab" data-view="reader">沉浸双语阅读 &amp; 伴读</button>
+          <button class="lab-tab" data-view="library">7+2 专辑知识库</button>
+          <button class="lab-tab" data-view="sources">四区块来源体系</button>
+        </div>
+
+        <div class="dual-stage reveal">
+          <div class="pc-frame">
+            <div class="pc-bar">
+              <div class="cinema-dots"><i></i><i></i><i></i><span style="margin-left:8px;">Folio Desktop · Universal Web</span></div>
+              <span id="pc-route-label" style="font-family:var(--mono);">/(tabs)/index</span>
+            </div>
+            <div class="pc-body">
+              <div class="pc-sidebar" id="pc-sidebar">
+                <div class="pc-nav active" data-view="feed">今日轻读</div>
+                <div class="pc-nav" data-view="reader">沉浸阅读</div>
+                <div class="pc-nav" data-view="library">主题知识库</div>
+                <div class="pc-nav" data-view="sources">来源体系</div>
+              </div>
+              <div class="pc-content" id="pc-content"></div>
+            </div>
+          </div>
+
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-screen">
+              <div id="phone-content"></div>
+              <div class="phone-tabbar" id="phone-tabbar">
+                <span class="active" data-view="feed">今日轻读</span>
+                <span data-view="library">知识体系</span>
+                <span data-view="sources">来源体系</span>
+                <span data-view="reader">阅读器</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 王牌互动三：可交互 Diffusion RL 演进机制图谱 -->
+    <section id="knowledge">
+      <div class="container">
+        <div class="section-kicker">03 / LIVING KNOWLEDGE SYNTHESIS</div>
+        <h2 class="section-title">反 AI 味连续知识库：架构图与工程拆解严密咬合</h2>
+        <p class="section-desc">
+          拒绝「首先、其次、总而言之」的空洞总结。PC 端 <code>folio-synthesize</code> Skill 增量吸收你收藏的全文与亲手划下的批注，只按 <strong>上一代卡点 → 改了哪一步 → 真实收益 → 新瓶颈</strong> 沉淀演进脉络。<strong>点击下方任意演进节点</strong>查看深度工程拆解：
+        </p>
+
+        <div class="graph-panel reveal">
+          <div class="graph-svg-wrap">
+            <svg viewBox="0 0 1080 190" width="100%" style="min-width:740px;">
+              <!-- 连线 -->
+              <line x1="318" y1="95" x2="392" y2="95" stroke="var(--accent)" stroke-width="3" class="flow-dash"/>
+              <polygon points="390,87 406,95 390,103" fill="var(--accent)"/>
+              <line x1="706" y1="95" x2="780" y2="95" stroke="var(--success)" stroke-width="3" class="flow-dash"/>
+              <polygon points="778,87 794,95 778,103" fill="var(--success)"/>
+
+              <!-- Node 1 -->
+              <g class="graph-node" data-node="flowgrpo" id="gn-flowgrpo">
+                <rect x="14" y="24" width="302" height="142" rx="18" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.5"/>
+                <text x="38" y="60" fill="var(--accent)" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">STAGE 01 · CLICK TO INSPECT</text>
+                <text x="38" y="94" fill="var(--text)" font-size="22" font-weight="700">Flow-GRPO</text>
+                <text x="38" y="124" fill="var(--text-sec)" font-size="14">ODE 转 SDE 获取策略似然</text>
+                <text x="38" y="146" fill="var(--text-muted)" font-size="12.5">组内相对优势 · 无需独立 Critic</text>
+              </g>
+
+              <!-- Node 2 -->
+              <g class="graph-node" data-node="diffusionnft" id="gn-diffusionnft">
+                <rect x="408" y="24" width="296" height="142" rx="18" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="2"/>
+                <text x="432" y="60" fill="var(--accent)" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">STAGE 02 · CLICK TO INSPECT</text>
+                <text x="432" y="94" fill="var(--text)" font-size="22" font-weight="700">DiffusionNFT</text>
+                <text x="432" y="124" fill="var(--text-sec)" font-size="14">前向 Flow Loss 隐式策略对齐</text>
+                <text x="432" y="146" fill="var(--text-muted)" font-size="12.5">采样训练彻底解耦 · 兼容任意 ODE</text>
+              </g>
+
+              <!-- Node 3 -->
+              <g class="graph-node" data-node="finegrained" id="gn-finegrained">
+                <rect x="796" y="24" width="270" height="142" rx="18" fill="var(--bg)" stroke="var(--border-strong)" stroke-width="2"/>
+                <text x="820" y="60" fill="var(--success)" font-size="13" font-weight="700" font-family="JetBrains Mono, monospace">STAGE 03 · CLICK TO INSPECT</text>
+                <text x="820" y="94" fill="var(--text)" font-size="22" font-weight="700">时空解耦与防 Hacking</text>
+                <text x="820" y="124" fill="var(--text-sec)" font-size="14">细粒度步级与区域信用分配</text>
+                <text x="820" y="146" fill="var(--text-muted)" font-size="12.5">终结“奖励飙升但画面崩坏”</text>
+              </g>
+            </svg>
+          </div>
+
+          <div id="node-detail-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px;">
+            <h3 id="nd-title" style="font-family:var(--serif);font-size:26px;"></h3>
+            <span id="nd-citation" style="font-family:var(--mono);font-size:12px;padding:5px 12px;border-radius:99px;background:var(--surface-muted);color:var(--text-sec);"></span>
+          </div>
+          <div class="node-detail-grid" id="node-detail-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 四区块分层来源体系 -->
+    <section id="sources">
+      <div class="container">
+        <div class="section-kicker">04 / LAYERED SOURCES HUB</div>
+        <h2 class="section-title">循序渐进、分块收纳的「来源体系」</h2>
+        <p class="section-desc">
+          不把所有采集按钮扁平堆在首页打扰阅读。Folio 将采集能力收敛至独立一级页面 <code>/(tabs)/sources</code>，按 4 个职责清晰的区块渐进展开：
+        </p>
+
+        <div class="grid-2 reveal">
+          <div class="glow-card hub-item">
+            <div class="hub-idx">01 / PLATFORM ACCOUNTS</div>
+            <h3>平台收藏源独立连接向导</h3>
+            <p>小红书、X (Twitter)、微信公众号各自拥有专属状态卡片与底部抽屉向导，凭据仅保存于本机 <code>server/data/sources.local.json</code> 且永不回显明文。</p>
+            <div class="chip-row">
+              <span class="chip">小红书本机 Cookie</span>
+              <span class="chip">X 零登录直抓</span>
+              <span class="chip">微信防盗链代理</span>
+            </div>
+          </div>
+          <div class="glow-card hub-item">
+            <div class="hub-idx">02 / DEDICATED PIPELINES</div>
+            <h3>专项导入通道（批量链接 · PDF · 快录）</h3>
+            <p>多行链接实时嗅探平台标签批量入库；支持本地 <code>.pdf</code> 流式文本提取与 arXiv 编号秒转流体双语；遇强风控登录墙可一键切入文本快录兜底。</p>
+            <div class="chip-row">
+              <span class="chip">Batch URL 批量嗅探</span>
+              <span class="chip">本地 PDF FlateDecode</span>
+              <span class="chip">防登录墙快录</span>
+            </div>
+          </div>
+          <div class="glow-card hub-item">
+            <div class="hub-idx">03 / LOCAL ENGINE &amp; MCP BRIDGE</div>
+            <h3>零依赖本地引擎 + 外部 MCP 桥接</h3>
+            <p>Node 22 原生监听 <code>0.0.0.0:8787</code>，支持 Android 手机局域网直连；同时预留外部 MCP / Firecrawl 桥接端点，在普通抓取出错时自动回退。</p>
+            <div class="chip-row">
+              <span class="chip">Zero npm dependencies</span>
+              <span class="chip">局域网跨端同步</span>
+              <span class="chip">MCP Fallback</span>
+            </div>
+          </div>
+          <div class="glow-card hub-item">
+            <div class="hub-idx">04 / RECENT INGEST LOGS</div>
+            <h3>可追踪的导入队列与排障日志</h3>
+            <p>清晰记录每一次真实采集的平台、标题、成功状态与精确失败提示，不再黑盒等待；点击任意已入库记录立刻跳转至暖纸阅读器。</p>
+            <div class="chip-row">
+              <span class="chip">逐条状态追踪</span>
+              <span class="chip">失败原因明示</span>
+              <span class="chip">一键直达阅读</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 持续迭代目标 & 极速启动 -->
+    <section id="roadmap">
+      <div class="container">
+        <div class="section-kicker">05 / CONTINUOUS ITERATION</div>
+        <h2 class="section-title">清晰透明的持续迭代目标</h2>
+        <p class="section-desc">
+          围绕「让碎片 AI 知识真正被读进去、沉淀成体系」的主线，按可验证里程碑稳步推进：
+        </p>
+
+        <div class="roadmap-grid reveal" style="margin-bottom:56px;">
+          <div class="glow-card rm-card">
+            <span class="rm-status rm-done">DONE · M1</span>
+            <h4>原生暖纸阅读 &amp; Substack 精修</h4>
+            <p>Unified Block AST、三主题切换、横滑画廊 Lightbox、跟手抽屉、段落高亮与 Claude 伴读。</p>
+          </div>
+          <div class="glow-card rm-card">
+            <span class="rm-status rm-done">DONE · M2</span>
+            <h4>四区块来源体系 &amp; 零依赖引擎</h4>
+            <p>五平台真抓取、微信防盗链代理、本地 PDF/arXiv 流体化、本机小红书 Cookie 绑定与官网短片。</p>
+          </div>
+          <div class="glow-card rm-card">
+            <span class="rm-status rm-next">NEXT · M3</span>
+            <h4>收藏夹自动同步 &amp; 真 Skill 沉淀</h4>
+            <p>浏览器扩展一键同步小红书/X 收藏夹增量，落地 PC 端 <code>folio-synthesize</code> 自动更新知识库版本。</p>
+          </div>
+          <div class="glow-card rm-card">
+            <span class="rm-status rm-plan">LATER · M4</span>
+            <h4>Android Share Intent &amp; 视频精读</h4>
+            <p>接入原生系统分享面板一键入库，以及 B 站 / YouTube 长视频关键帧与时间戳精读能力。</p>
+          </div>
+        </div>
+
+        <div class="cmd-grid reveal">
+          <div class="cmd-card">
+            <div class="cmd-head">
+              <span>终端 1 · 启动零依赖本地抓取引擎（:8787）</span>
+              <button class="copy-btn" data-copy="git clone https://github.com/jackeyloveseven/folio.git&#10;cd folio&#10;npm install&#10;npm run ingest-server">复制</button>
+            </div>
+            <pre>git clone https://github.com/jackeyloveseven/folio.git
+cd folio
+npm install
+npm run ingest-server</pre>
+          </div>
+          <div class="cmd-card">
+            <div class="cmd-head">
+              <span>终端 2 · 同时启动 PC 端与 Android Expo Go</span>
+              <button class="copy-btn" data-copy="npx expo start --web">复制</button>
+            </div>
+            <pre>npx expo start --web
+# 浏览器打开 http://localhost:8081
+# 或用 Android Expo Go 扫码直连局域网体验</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p style="margin-bottom:8px;">
+        <strong>Folio · 拾页</strong> — 为高密度 AI 学习者打造的原生跨端暖纸阅读器与个人知识库
+      </p>
+      <p>
+        <a href="https://github.com/jackeyloveseven/folio" target="_blank" rel="noopener">GitHub Repository</a> ·
+        <a href="https://github.com/jackeyloveseven/folio/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a> ·
+        <a href="https://github.com/jackeyloveseven/folio/blob/main/docs/KNOWLEDGE_SYNTHESIS_SKILL.md" target="_blank" rel="noopener">Synthesis Skill</a> ·
+        <a href="https://github.com/jackeyloveseven/folio/blob/main/docs/ROADMAP.md" target="_blank" rel="noopener">Roadmap</a>
+      </p>
+    </div>
+  </footer>
+
+  <script>
+    /* ========= 1. 三套暖纸主题同步切换 ========= */
+    const htmlEl = document.documentElement;
+    const themeBtns = document.querySelectorAll('[data-theme-set]');
+    let currentTheme = 'paper';
+
+    function setTheme(name) {
+      currentTheme = name;
+      htmlEl.setAttribute('data-theme', name);
+      themeBtns.forEach((b) => b.classList.toggle('active', b.dataset.themeSet === name));
+      try { localStorage.setItem('folio-site-theme', name); } catch {}
+    }
+    themeBtns.forEach((btn) => btn.addEventListener('click', () => setTheme(btn.dataset.themeSet)));
+    try {
+      const saved = localStorage.getItem('folio-site-theme');
+      if (saved && ['paper', 'sepia', 'charcoal'].includes(saved)) setTheme(saved);
+    } catch {}
+
+    /* ========= 2. 背景暖光流体粒子 Canvas ========= */
+    const canvas = document.getElementById('ambient-canvas');
+    const ctx = canvas.getContext('2d');
+    let cw = 0, ch = 0, mouseX = 0.5, mouseY = 0.3;
+
+    function resizeCanvas() {
+      cw = canvas.width = window.innerWidth;
+      ch = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('pointermove', (e) => {
+      mouseX = e.clientX / Math.max(1, window.innerWidth);
+      mouseY = e.clientY / Math.max(1, window.innerHeight);
+    });
+    resizeCanvas();
+
+    const orbs = [
+      { bx: 0.16, by: 0.18, r: 340, sp: 0.00045, ph: 0 },
+      { bx: 0.84, by: 0.28, r: 360, sp: 0.00038, ph: 2.1 },
+      { bx: 0.52, by: 0.82, r: 320, sp: 0.00050, ph: 4.3 },
+    ];
+    const THEME_ORBS = {
+      paper: ['rgba(201,100,66,0.14)', 'rgba(231,200,119,0.18)', 'rgba(62,124,89,0.09)'],
+      sepia: ['rgba(184,87,53,0.16)', 'rgba(206,162,82,0.19)', 'rgba(62,124,89,0.10)'],
+      charcoal: ['rgba(222,124,91,0.14)', 'rgba(216,181,91,0.09)', 'rgba(100,184,135,0.09)'],
+    };
+
+    function drawAmbient(now) {
+      ctx.clearRect(0, 0, cw, ch);
+      const colors = THEME_ORBS[currentTheme] || THEME_ORBS.paper;
+      orbs.forEach((o, i) => {
+        const x = (o.bx + Math.sin(now * o.sp + o.ph) * 0.05 + (mouseX - 0.5) * 0.04) * cw;
+        const y = (o.by + Math.cos(now * o.sp * 0.9 + o.ph) * 0.05 + (mouseY - 0.5) * 0.04) * ch;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, o.r);
+        g.addColorStop(0, colors[i]);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, o.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      requestAnimationFrame(drawAmbient);
+    }
+    requestAnimationFrame(drawAmbient);
+
+    /* ========= 3. 顶部进度丝线 + 卡片磁性光晕 + 滚动显隐 ========= */
+    const progressEl = document.getElementById('scroll-progress');
+    window.addEventListener('scroll', () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      progressEl.style.width = `${h > 0 ? (window.scrollY / h) * 100 : 0}%`;
+    }, { passive: true });
+
+    document.querySelectorAll('.glow-card').forEach((card) => {
+      card.addEventListener('pointermove', (e) => {
+        const r = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        card.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    });
+
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) en.target.classList.add('visible');
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+
+    /* ========= 4. 影院视频播放器与章节精准跳转 ========= */
+    const video = document.getElementById('intro-video');
+    const overlay = document.getElementById('video-overlay');
+    const muteBtn = document.getElementById('toggle-mute-btn');
+    const chapBtns = document.querySelectorAll('.chap-btn');
+
+    function playVideoFrom(sec) {
+      if (typeof sec === 'number') video.currentTime = sec;
+      video.play().catch(() => {});
+      overlay.classList.add('hidden');
+    }
+    overlay.addEventListener('click', () => playVideoFrom());
+    document.getElementById('hero-watch-btn').addEventListener('click', () => {
+      setTimeout(() => playVideoFrom(0), 250);
+    });
+    video.addEventListener('play', () => overlay.classList.add('hidden'));
+    video.addEventListener('pause', () => { if (video.currentTime === 0) overlay.classList.remove('hidden'); });
+    muteBtn.addEventListener('click', () => {
+      video.muted = !video.muted;
+      muteBtn.textContent = video.muted ? '🔇 声音：静音' : '🔊 声音：开';
+    });
+    chapBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playVideoFrom(parseFloat(btn.dataset.seek));
+      });
+    });
+    video.addEventListener('timeupdate', () => {
+      const t = video.currentTime;
+      const bounds = [0, 6, 13, 20, 26];
+      let activeIdx = 0;
+      bounds.forEach((b, i) => { if (t >= b) activeIdx = i; });
+      chapBtns.forEach((b, i) => b.classList.toggle('active', i === activeIdx));
+    });
+
+    /* ========= 5. 一秒洗版实验室交互 ========= */
+    const LAB_DATA = {
+      xhs: {
+        rawBadge: '小红书原始笔记 · 噪点重',
+        rawBg: '#D84B4B',
+        noise: '⚠ 包含 14 个营销 #Tag、水印九宫格截图与评论区引流文案',
+        rawTitle: '🔥家人们谁懂啊！Diffusion RL 训崩了千万别再盲目调学习率了！！',
+        rawBody: '#AI干货 #大模型 #科研日常 #扩散模型 #论文精读 #算法岗 … 完整代码评论区扣 666 领取，图文太碎手机根本看不清参数表。',
+        rebuiltKicker: 'HERO GALLERY + 清洗精排 · RL & REWARD',
+        rebuiltTitle: 'Diffusion RL 排障实录：为什么 Reward 飙升，生成画质却崩了？',
+        paras: [
+          '当单一 OCR 或审美奖励模型被过度优化时，扩散模型会在高频纹理上迎合打分器偏好，出现肉眼可见的过饱和与结构坍缩。',
+          '工程上最立竿见影的止损手段，是在步级优势估计中引入 KL 散度约束并按时间步分段加权，而非无脑调低学习率。',
+        ],
+        aiAnswer: '✦ Claude 伴读：本质是 Reward Hacking 在去噪早/晚期时间步上的非对称放大——早期步管构图、晚期步管细节，把晚期奖励强压到早期必然把构图拉崩。',
+      },
+      wechat: {
+        rawBadge: '微信公众号 · 模板冗余 & 图片防盗链',
+        rawBg: '#3E7C59',
+        noise: '⚠ mmbiz.qpic.cn 外链 Referer 403 裂图 + 顶部关注引导卡片 + 文末推荐弹窗',
+        rawTitle: '【重磅干货建议收藏】点击上方蓝字关注我们！一文看懂后训练 RLVR',
+        rawBody: '（图片加载失败：此图片来自微信公众平台未经允许不可引用）…… 各种彩色分割线、渐变边框和推广横幅把正文切得支离破碎。',
+        rebuiltKicker: 'WECHAT REBUILT · 防盗链原图代理 + 暖纸专栏',
+        rebuiltTitle: '后训练范式演进：从 SFT 模仿走向可验证奖励的 RLVR',
+        paras: [
+          '所有微信原图均经本地 /api/image-proxy 透明拉取并缓存，彻底去除公众号模板边框、关注卡片与推广横幅，还原 680px 杂志级舒适行宽。',
+          '相比单纯扩大 SFT 数据量，带有确定性数学/代码校验器的 RLVR 能让模型自发涌现回溯、自我验证与更长的有效推理链。',
+        ],
+        aiAnswer: '✦ Claude 伴读：SFT 教模型“像正确答案的格式”，RLVR 逼模型“真正把题做对”，二者的泛化边界在分布外难题上会瞬间拉开差距。',
+      },
+      x: {
+        rawBadge: 'X / Twitter · 1/12 碎片长推',
+        rawBg: '#2A2826',
+        noise: '⚠ 12 条拆散推文夹杂回复、转推按钮与截断代码块，收藏后几乎不会翻看',
+        rawTitle: '1/12 Most agent frameworks fail not because the LLM is weak, but because the context loop leaks state. Thread 🧵👇',
+        rawBody: '2/12 Here is why... (Show more) 3/12 Look at this screenshot... 4/12 Meanwhile in production... 刷到第 6 条就被时间线打断。',
+        rebuiltKicker: 'THREAD ESSAY · 多推融合 + 逐段中英对照',
+        rebuiltTitle: '为什么多数 Agent 框架在生产环境失效？从 Prompt 走向可控循环',
+        paras: [
+          '1/12 多数 Agent 失败并非因为基座模型不够强，而是上下文循环不断累积噪声状态，导致关键约束在多轮工具调用后被稀释。',
+          '2/12 真正稳定的工程形态是“极简循环 + 显式工具契约 + 可观测状态压缩”，把每一步失败都变成模型可读的明确反馈。',
+        ],
+        aiAnswer: '✦ Claude 伴读：这就是 Context Engineering 的核心——少塞无关历史，把 token 预算留给“当前决策真正需要的最小完备状态”。',
+      },
+      arxiv: {
+        rawBadge: 'arXiv 双栏 PDF · 移动端阅读痛苦',
+        rawBg: '#4A6B8A',
+        noise: '⚠ 固定双栏版面在手机上反复双指缩放、左右拖拽，跨页公式与图表来回翻找',
+        rawTitle: 'arXiv:2408.03314 — Scaling LLM Test-Time Compute Optimally (2-Column PDF)',
+        rawBody: 'Table 1 跨栏截断，Abstract 与 Section 3 夹在密集双栏里，手机上几乎无法顺畅做批注与中英对照。',
+        rebuiltKicker: 'ARXIV FLUID BILINGUAL · 流体双语 + 公式卡',
+        rebuiltTitle: '最优扩展大模型测试时计算（Test-Time Compute Scaling）',
+        paras: [
+          'Allocating extra test-time compute via verifier-guided adaptive search allows smaller models to outperform 14x larger models on math benchmarks.',
+          '【中文精译】在固定计算预算下，通过验证器引导的自适应搜索动态分配推理算力，可让较小参数模型在中等难度推理任务上超越大 14 倍的基座模型。',
+        ],
+        aiAnswer: '✦ Claude 伴读：核心直觉是“按题定算力”——简单题少采样、难题上 PRM 树搜索，而不是所有题一视同仁跑固定 Best-of-N。',
+      },
+    };
+
+    const rawBox = document.getElementById('lab-raw');
+    const rebuiltBox = document.getElementById('lab-rebuilt');
+    let currentLab = 'xhs';
+
+    function renderLab(key, animate = false) {
+      currentLab = key;
+      const d = LAB_DATA[key];
+      rawBox.innerHTML = `
+        <div>
+          <span class="lab-badge" style="background:${d.rawBg};color:#fff;">${d.rawBadge}</span>
+          <div class="noise-banner">${d.noise}</div>
+          <h4 style="font-size:17px;line-height:1.45;margin-bottom:10px;color:var(--text);">${d.rawTitle}</h4>
+          <p style="font-size:13.5px;color:var(--text-muted);line-height:1.68;">${d.rawBody}</p>
+        </div>
+        <div style="margin-top:18px;font-family:var(--mono);font-size:11.5px;color:var(--text-muted);">RAW HTML / UNSTRUCTURED FEED</div>
+      `;
+
+      const steps = document.querySelectorAll('#pipe-steps li');
+      if (animate) {
+        rebuiltBox.style.opacity = '0.35';
+        rebuiltBox.style.transform = 'scale(0.985)';
+        steps.forEach((s) => s.classList.remove('lit'));
+        steps.forEach((s, idx) => setTimeout(() => s.classList.add('lit'), idx * 120));
+        setTimeout(() => fillRebuilt(d), 420);
+      } else {
+        steps.forEach((s) => s.classList.add('lit'));
+        fillRebuilt(d);
+      }
+    }
+
+    function fillRebuilt(d) {
+      rebuiltBox.style.transition = 'opacity 0.35s ease, transform 0.35s ease';
+      rebuiltBox.style.opacity = '1';
+      rebuiltBox.style.transform = 'scale(1)';
+      rebuiltBox.innerHTML = `
+        <div>
+          <span class="lab-badge" style="background:var(--accent-soft);color:var(--accent-deep);">${d.rebuiltKicker}</span>
+          <h3 style="font-family:var(--serif);font-size:24px;line-height:1.3;margin-bottom:10px;">${d.rebuiltTitle}</h3>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">👆 试试点击下方任意段落，体验暖黄高亮与 Claude 伴读</div>
+          ${d.paras.map((p, i) => `<p class="rebuilt-p ${i === 1 ? 'highlighted' : ''}" data-p="${i}">${p}</p>`).join('')}
+          <div class="ai-popover" id="lab-ai-pop">${d.aiAnswer}</div>
+        </div>
+      `;
+      rebuiltBox.querySelectorAll('.rebuilt-p').forEach((pEl) => {
+        pEl.addEventListener('click', () => {
+          rebuiltBox.querySelectorAll('.rebuilt-p').forEach((x) => x.classList.remove('highlighted'));
+          pEl.classList.add('highlighted');
+        });
+      });
+    }
+
+    document.querySelectorAll('#lab-tabs .lab-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#lab-tabs .lab-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderLab(btn.dataset.source, true);
+      });
+    });
+    document.getElementById('run-reconstruct').addEventListener('click', () => renderLab(currentLab, true));
+    renderLab('xhs', false);
+
+    /* ========= 6. PC + Android 双端联动舞台 ========= */
+    const STAGE_VIEWS = {
+      feed: {
+        route: '/(tabs)/index',
+        pc: `
+          <div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:6px;">SUBSTACK 无框社论流 · 今日轻读</div>
+          <h3 style="font-family:var(--serif);font-size:24px;margin-bottom:16px;">今天精选 4 篇 · 去焦虑阅读队列</h3>
+          <div style="border-bottom:1px solid var(--border);padding:12px 0;">
+            <div style="font-size:12px;color:var(--accent);font-weight:700;">小红书 · RL &amp; Reward</div>
+            <div style="font-family:var(--serif);font-size:18px;font-weight:700;margin:4px 0;">Diffusion RL 排障：Reward 涨了但画质崩了怎么办？</div>
+            <div style="font-size:13px;color:var(--text-sec);">原生多图横滑画廊 · 4 分钟精读</div>
+          </div>
+          <div style="border-bottom:1px solid var(--border);padding:12px 0;">
+            <div style="font-size:12px;color:var(--success);font-weight:700;">微信公众号 · 必备概念</div>
+            <div style="font-family:var(--serif);font-size:18px;font-weight:700;margin:4px 0;">后训练范式如何从 SFT 走向可验证奖励 RLVR</div>
+            <div style="font-size:13px;color:var(--text-sec);">防盗链原图代理 · 9 分钟精读</div>
+          </div>
+          <div style="padding-top:12px;">
+            <div style="font-size:12px;color:var(--text-muted);font-weight:700;">X 书签 · 小想法新工具</div>
+            <div style="font-family:var(--serif);font-size:18px;font-weight:700;margin:4px 0;">为什么极简 Agent Loop 往往比复杂框架更稳？</div>
+          </div>
+        `,
+        phone: `
+          <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;margin-bottom:12px;"><span>今日轻读</span><span>已消化 1/4</span></div>
+          <div style="border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+            <div style="font-size:11px;color:var(--accent);font-weight:700;">小红书 · RL &amp; Reward</div>
+            <div style="font-family:var(--serif);font-size:16px;font-weight:700;line-height:1.32;margin:4px 0;">Diffusion RL 排障：Reward 涨了画崩了</div>
+            <div style="font-size:12px;color:var(--text-sec);">无框卡片 · 弹簧按压反馈</div>
+          </div>
+          <div style="border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;">
+            <div style="font-size:11px;color:var(--success);font-weight:700;">公众号 · 洗版专栏</div>
+            <div style="font-family:var(--serif);font-size:16px;font-weight:700;line-height:1.32;margin:4px 0;">后训练范式：从 SFT 到 RLVR</div>
+            <div style="font-size:12px;color:var(--text-sec);">防盗链代理 · 9 分钟</div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);font-weight:700;">arXiv · 双语流体</div>
+            <div style="font-family:var(--serif);font-size:16px;font-weight:700;line-height:1.32;margin:4px 0;">Test-Time Compute Scaling</div>
+          </div>
+        `,
+      },
+      reader: {
+        route: '/read/arxiv-test-time-compute',
+        pc: `
+          <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px;">
+            <span>ARXIV 双语沉浸阅读</span><span>PC 左右并排 · Claude 伴读开</span>
+          </div>
+          <h3 style="font-family:var(--serif);font-size:23px;margin-bottom:14px;">Scaling LLM Test-Time Compute Optimally</h3>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+            <div style="font-size:13.5px;line-height:1.7;color:var(--text-sec);">Verifier-guided adaptive search scales compute selectively toward harder queries instead of wasting samples on easy prompts.</div>
+            <div style="background:var(--highlight);border-left:3px solid var(--highlight-bar);padding:10px 12px;border-radius:8px;font-size:13.5px;line-height:1.7;">验证器引导的自适应搜索会把推理算力优先倾斜到难题上，而不是在简单题上白白浪费采样预算。</div>
+          </div>
+          <div style="background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:13px;">
+            <strong>✦ Claude 伴读：</strong>把这段保存为笔记后，PC 端 <code>folio-synthesize</code> 会将其自动吸收进「必备概念」专辑。
+          </div>
+        `,
+        phone: `
+          <div style="height:3px;background:var(--accent);width:54%;border-radius:99px;margin-bottom:12px;"></div>
+          <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:4px;">下滑自动隐藏顶栏</div>
+          <div style="font-family:var(--serif);font-size:17px;font-weight:700;line-height:1.3;margin-bottom:10px;">Test-Time Compute Scaling</div>
+          <div style="background:var(--highlight);border-left:3px solid var(--highlight-bar);padding:9px 10px;border-radius:8px;font-size:12.5px;line-height:1.65;margin-bottom:10px;">
+            验证器引导的自适应搜索可让小模型超越 14x 参数基线。
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:10px 12px;font-size:12px;">
+            <div style="color:var(--accent);font-weight:700;margin-bottom:4px;">↑ 跟手底部抽屉 · Claude 伴读</div>
+            <div style="color:var(--text-sec);">支持暖黄高亮、个人批注与即时追问。</div>
+          </div>
+        `,
+      },
+      library: {
+        route: '/(tabs)/library',
+        pc: `
+          <div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:8px;">7+2 个人专辑知识矩阵（同步小红书分类）</div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;">
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;"><strong>必备概念</strong><div style="font-size:12px;color:var(--text-muted);">基础原理 · 持续演进</div></div>
+            <div style="background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:12px;"><strong>RL &amp; Reward</strong><div style="font-size:12px;color:var(--accent-deep);">Diffusion RL 演进页 ✓</div></div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;"><strong>OPD-LIKE</strong><div style="font-size:12px;color:var(--text-muted);">蒸馏与对齐机制</div></div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;"><strong>可解释性</strong><div style="font-size:12px;color:var(--text-muted);">电路与表征探针</div></div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;"><strong>小想法新工具</strong><div style="font-size:12px;color:var(--text-muted);">Agent 工作流实践</div></div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;"><strong>绘图 &amp; 前端</strong><div style="font-size:12px;color:var(--text-muted);">审美与视觉工程</div></div>
+          </div>
+          <div style="font-size:12.5px;color:var(--text-muted);">▸ 生活轻灵感（默认折叠）：eat · 美好地</div>
+        `,
+        phone: `
+          <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px;">主题知识体系</div>
+          <div style="background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:11px;margin-bottom:9px;">
+            <div style="font-weight:700;font-size:14px;">RL &amp; Reward · 演进知识页</div>
+            <div style="font-size:11.5px;color:var(--text-sec);margin-top:3px;">Flow-GRPO → DiffusionNFT → 细粒度归因</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;font-size:12.5px;font-weight:600;">必备概念</div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;font-size:12.5px;font-weight:600;">OPD-LIKE</div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;font-size:12.5px;font-weight:600;">可解释性</div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:9px;font-size:12.5px;font-weight:600;">小想法新工具</div>
+          </div>
+          <div style="font-size:11.5px;color:var(--text-muted);">▸ 折叠生活专辑：eat · 美好地</div>
+        `,
+      },
+      sources: {
+        route: '/(tabs)/sources',
+        pc: `
+          <div style="font-size:12px;color:var(--accent);font-weight:700;margin-bottom:10px;">四区块分层来源体系 · 告别按钮扁平堆砌</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px;">
+              <div style="font-size:11px;color:var(--accent);font-weight:700;">01 平台收藏源</div>
+              <div style="font-size:13.5px;margin-top:5px;">小红书（本机 Cookie）· X（直连）· 微信（防盗链代理）</div>
+            </div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px;">
+              <div style="font-size:11px;color:var(--accent);font-weight:700;">02 专项导入通道</div>
+              <div style="font-size:13.5px;margin-top:5px;">多行链接批量导入 · 本地 PDF / arXiv · 文本快录</div>
+            </div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px;">
+              <div style="font-size:11px;color:var(--accent);font-weight:700;">03 本地引擎 &amp; MCP</div>
+              <div style="font-size:13.5px;margin-top:5px;">localhost:8787 在线 · 可选 Firecrawl MCP 桥接</div>
+            </div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px;">
+              <div style="font-size:11px;color:var(--accent);font-weight:700;">04 最近导入记录</div>
+              <div style="font-size:13.5px;margin-top:5px;">逐条记录抓取结果、入库专辑与报错排障</div>
+            </div>
+          </div>
+        `,
+        phone: `
+          <div style="font-size:11px;color:var(--accent);font-weight:700;margin-bottom:8px;">来源体系 · Sources Hub</div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;">
+            <div style="font-size:11px;color:var(--text-muted);">01 平台收藏源</div>
+            <div style="font-size:13px;font-weight:700;margin-top:2px;">小红书 · X 书签 · 微信代理</div>
+          </div>
+          <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;margin-bottom:8px;">
+            <div style="font-size:11px;color:var(--text-muted);">02 专项导入</div>
+            <div style="font-size:13px;font-weight:700;margin-top:2px;">批量 URL · 本地 PDF · arXiv</div>
+          </div>
+          <div style="background:var(--success-soft);border-radius:12px;padding:10px;font-size:12px;color:var(--success);font-weight:600;">
+            ● 本地引擎 :8787 已连接 · MCP 待命
+          </div>
+        `,
+      },
+    };
+
+    function setStageView(view) {
+      const v = STAGE_VIEWS[view];
+      document.getElementById('pc-route-label').textContent = v.route;
+      document.getElementById('pc-content').innerHTML = v.pc;
+      document.getElementById('phone-content').innerHTML = v.phone;
+      document.querySelectorAll('#stage-switcher .lab-tab').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+      document.querySelectorAll('#pc-sidebar .pc-nav').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+      document.querySelectorAll('#phone-tabbar span').forEach((b) => b.classList.toggle('active', b.dataset.view === view));
+    }
+    document.querySelectorAll('[data-view]').forEach((el) => {
+      el.addEventListener('click', () => setStageView(el.dataset.view));
+    });
+    setStageView('feed');
+
+    /* ========= 7. 可点击 Diffusion RL 演进知识图谱 ========= */
+    const GRAPH_DATA = {
+      flowgrpo: {
+        title: 'Stage 01 · Flow-GRPO：把确定性 ODE 变成可算似然的 SDE',
+        citation: '溯源：RL & Reward 专辑 · #arXiv-2505 · 个人批注 3 条',
+        cards: [
+          ['上一代卡点', 'Flow Matching 默认走确定性 ODE 采样，整条生成轨迹没有显式概率分布，无法像 LLM 那样直接套用策略梯度 / GRPO。'],
+          ['核心改法', '在采样阶段把 ODE 等价改写为注入高斯噪声的 SDE，让每个去噪步具备解析策略似然，并用同 prompt 多图组内归一化替代 Critic。'],
+          ['工程收益', '在文字渲染（OCR）与组合构图等可验证奖励任务上提点极快，省去了昂贵的独立 Value Model 显存开销。'],
+          ['引入的新瓶颈', '训练与 SDE 采样器深度绑定，若线上推理改回高阶黑盒 ODE / CFG 求解器，会出现明显的策略失配与采样步数开销问题。'],
+        ],
+      },
+      diffusionnft: {
+        title: 'Stage 02 · DiffusionNFT：前向 Flow Loss 隐式对比，解耦采样与训练',
+        citation: '溯源：RL & Reward 专辑 · #X-Thread-2025 · 个人批注 5 条',
+        cards: [
+          ['上一代卡点', 'Flow-GRPO 必须依赖反向 SDE 轨迹来算每步对数似然，无法直接复用推理端任意高阶黑盒 ODE 求解器与复杂 CFG 管线。'],
+          ['核心改法', '不再对采样过程求似然，而是把同一批采样结果按奖励分成正/负隐式策略，直接在标准前向加噪 Flow Matching Loss 上做对比更新。'],
+          ['工程收益', '采样器与训练目标彻底解耦，训练吞吐量显著提升，可以直接无缝兼容生产环境里的黑盒蒸馏加速与任意 CFG 配置。'],
+          ['引入的新瓶颈', '仍然依赖整张图的单一标量奖励来划分正负样本，在多目标冲突或精细局部属性控制上容易触发局部画质退化。'],
+        ],
+      },
+      finegrained: {
+        title: 'Stage 03 · 细粒度时空归因与防 Reward Hacking',
+        citation: '溯源：RL & Reward 专辑 · #小红书排障实录 · v1.2 演进中',
+        cards: [
+          ['上一代卡点', '单标量总分把“早期大构图”和“晚期局部纹理”混在一起回传，极易出现奖励打分持续上涨但肉眼画面崩坏的 Hacking 现象。'],
+          ['核心改法', '按去噪时间步（早期结构 / 晚期细节）与空间区域拆分信用分配，结合多验证器联合约束与锚定参考模型的自适应 KL 护栏。'],
+          ['工程收益', '在不牺牲美学与自然纹理的前提下稳步拉升 OCR、构图与指令遵循指标，真正做到可上线、可复现。'],
+          ['下一步研究', '结合在线过程奖励与个人实验日志，持续记录不同奖励权重配比下的 Pareto 前沿曲线。'],
+        ],
+      },
+    };
+
+    function selectGraphNode(id) {
+      const g = GRAPH_DATA[id];
+      document.getElementById('nd-title').textContent = g.title;
+      document.getElementById('nd-citation').textContent = g.citation;
+      document.getElementById('node-detail-grid').innerHTML = g.cards.map(([label, text]) => `
+        <div class="nd-card">
+          <div class="nd-label">${label}</div>
+          <p>${text}</p>
+        </div>
+      `).join('');
+
+      ['flowgrpo', 'diffusionnft', 'finegrained'].forEach((k) => {
+        const rect = document.querySelector(`#gn-${k} rect`);
+        if (!rect) return;
+        const active = k === id;
+        rect.setAttribute('fill', active ? 'var(--accent-soft)' : 'var(--bg)');
+        rect.setAttribute('stroke', active ? 'var(--accent)' : 'var(--border-strong)');
+        rect.setAttribute('stroke-width', active ? '2.8' : '1.8');
+      });
+    }
+    document.querySelectorAll('.graph-node').forEach((g) => {
+      g.addEventListener('click', () => selectGraphNode(g.dataset.node));
+    });
+    selectGraphNode('flowgrpo');
+
+    /* ========= 8. 一键复制启动命令 ========= */
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const orig = btn.textContent;
+          btn.textContent = '已复制 ✓';
+          setTimeout(() => { btn.textContent = orig; }, 1600);
+        } catch {}
+      });
+    });
+  </script>
+</body>
+</html>

@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local personal ingested articles & temp test files
+server/data/*.json
+server/_smoke_test.mjs
