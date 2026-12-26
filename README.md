@@ -225,6 +225,10 @@ Chrome / Edge 打开 `chrome://extensions` → 开发者模式 → 「加载已�
 **导入日志持久化**：`GET/POST /api/logs` 把「来源体系 → 引擎与日志」的每条导入明细落盘
 `server/data/ingest-logs.local.json`（最多 30 条），启动时恢复，收录/同步/提炼记录刷新后仍在。
 
+**Cloudflare R2 云端热更新与免重装 APK**：电脑端采集/批量扫论文后，运行 `npm run publish-r2`（或在桌面端「来源体系 → 引擎与日志」点「推送当前库到 R2」），自动检查 10GB 免费额度并还原原图 URL，生成脱敏 `feed.json` 上传至个人 Cloudflare R2（`https://img.jackeylove.me/folio/feed.json`）。手机端离线启动时自动拉取最新 Feed 并缓存在 `AsyncStorage`，无需重新编译安装 APK 即可热更新全部文章；同时 App 内置「检查更新 → 下载新版 APK 升级」（对接 GitHub Releases）。
+
+**NotebookLM 风格批量论文 & AI 识图**：`PdfArxivSheet` 支持多选/拖拽最多 20 份本地 `.pdf` 队列解析与多行/整段文本自动提取最多 20 篇 arXiv 论文；阅读器「更多」抽屉内置 **AI 识别图片中的文字**（`POST /api/ocr-images`），可将小红书干货图集转录为可搜索、可批注的正文段落。
+
 ### 6. EAS 构建准备（Android / OTA）
 
 `app.json` 已配置 `android.package: com.folio.reader` 与 `runtimeVersion: { "policy": "fingerprint" }`（原生层变化时自动更新兼容版本）；
@@ -247,6 +251,8 @@ folio/
 │   └── ROADMAP.md                         # 分阶段迭代路线图
 ├── extension/                             # Chrome/Edge 收录插件（MV3：content / background / popup）
 │   └── selfcheck.mjs                      # 零依赖提取器自检（node extension/selfcheck.mjs）
+├── scripts/
+│   └── publish-r2.mjs                     # 免费额度预检 + 脱敏推送 feed.json 至 Cloudflare R2
 ├── server/
 │   ├── ingest-server.mjs                  # 零依赖本地多平台抓取服务与防盗链图片代理
 │   └── data/                              # 本机数据仓（正文 / 凭据 / 状态 / 日志 / 版本 / 图片缓存，均已 gitignore）
@@ -288,7 +294,7 @@ folio/
 - [x] **Phase 1**：Expo SDK 58 原生跨端原型、暖纸/羊皮/暖炭三主题、Block AST 引擎、7+2 专辑与 Diffusion RL 演进知识页
 - [x] **Phase 1.5**：Substack × X × Claude 三层渐进披露阅读架构全量精修（Editorial 无框流、悬浮 Reading Dock、笔记回跳原段落定位、桌面三栏严格归属与阅读快捷键、跨端自适应 `DraggableSheet`、双视角来源体系）
 - [x] **Phase 2（本地闭环 & 双端发行）**：零依赖多平台抓取服务（内置同源 `dist/` 桌面托管 + 微信/X/小红书/arXiv/PDF + 防盗链图片代理 + MCP 桥接）、1080p 概念短片与 GitHub Pages 互动官网、GitHub Releases 安卓原生 APK 与电脑端便携包
-- [x] **Phase 2（批量采集）**：[Chrome/Edge 浏览器收录插件](./extension/README.md)（当前页结构化收录 + 收藏夹批量导出 + 质量闸门 + 本地引擎 `clip` 接口）；可选 Cloudflare D1/R2 云同步待定
+- [x] **Phase 2（批量采集 & R2 云端热更新）**：[Chrome/Edge 浏览器收录插件 v2](./extension/README.md)（支持浏览器同源滚动采集、增量去重追平、小红书 11 专辑映射、X 引用推文与外链提取）+ Cloudflare R2 云端热更新（`img.jackeylove.me/folio/feed.json`）+ NotebookLM 风格批量 PDF/arXiv + AI 识图提文字
 - [x] **Phase 3**：以本地引擎 `POST /api/synthesize` + 板块页「增量提炼」落地知识体系增量提炼，支持版本历史对比与零依赖单文件静态网页导出（详见 `docs/ROADMAP.md`）
 - [ ] **Phase 4**：构建配置已就绪（`android.package` / fingerprint runtime policy / `eas.json` 三套 profile）；仍待接入 Android `expo-share-intent` 系统分享、EAS 云端构建与真机验证（本机未登录 Expo、无已授权设备）
 - [ ] **Phase 5**：基于预留 `mediaType: 'video'` 扩展 B 站 / YouTube / 小红书视频图文章节化精读

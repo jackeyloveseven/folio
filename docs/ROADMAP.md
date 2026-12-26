@@ -34,7 +34,9 @@
 - [x] 官网与发行版交付：1080p 有声概念短片 + GitHub Pages 旗舰交互官网 + GitHub Releases 双端发行包（Android 原生签名 APK + Windows / macOS / Linux 电脑端便携包）
 - [x] 编写极简 PC 浏览器插件（Chrome/Edge，见 `extension/README.md`）：在已登录的小红书收藏夹、X Bookmarks 与公众号文章页，一键收录当前页结构化正文/原图（`POST /api/ingest-clip`），或批量导出本页原链接/已渲染帖子入库（`POST /api/ingest` / `POST /api/ingest-clips`，单次上限 20 条）
 - [x] 真实个人平台接口闭环：`POST /api/sources/test`（三平台连通性校验）、`POST /api/sources/sync`（小红书收藏、X API v2 书签、微信 WeWe-RSS/RSSHub 订阅同步）、`PATCH/DELETE /api/documents/:id` 文档专辑调整与删除、首页搜索与「仅显示真实收录」开关、来源页运行诊断卡
-- [ ] 可选升级云端同步后端（Cloudflare D1 + R2）实现公网跨设备实时同步
+- [x] **Cloudflare R2 云端热更新与离线缓存 + 应用内 APK 检查升级**（`npm run publish-r2` / `POST /api/publish-r2` → `https://img.jackeylove.me/folio/feed.json` + GitHub Releases `checkLatestAppRelease`）：手机端离线/独立启动时自动拉取最新文章并缓存在 `AsyncStorage`，App 新版本支持在「来源体系 → 引擎与日志」一键检查更新并下载新版 APK 升级
+- [x] **NotebookLM 风格批量论文工作台 & AI 图片文字识别**：支持多选/拖拽批量 PDF 队列与多行 arXiv 批量提取，阅读器支持一键调用多模态 AI 识别小红书干货图文字（`POST /api/ocr-images`）
+- [x] **Browser Extension v2**：支持浏览器同源无限量滚动采集与增量去重追平（`/api/documents/urls`）、X 新版 `/i/history` 引用推文与外链卡片、小红书 11 个专辑对齐（含 `ai开发`、`面经`）
 
 ---
 

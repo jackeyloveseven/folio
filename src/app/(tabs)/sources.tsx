@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,6 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
@@ -19,6 +21,7 @@ import {
   ClipboardPaste,
   Cloud,
   Cpu,
+  Download,
   Link2,
   MessageCircle,
   RefreshCw,
@@ -26,6 +29,7 @@ import {
   WifiOff,
 } from 'lucide-react-native';
 import { PlatformAccountId } from '@/domain/types';
+import { AppReleaseCheck, checkLatestAppRelease } from '@/services/ingestClient';
 import { useApp } from '@/store/AppContext';
 import { FONTS, SOURCE_META } from '@/theme/tokens';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
@@ -57,6 +61,10 @@ export default function SourcesScreen() {
   const [activeTab, setActiveTab] = useState<SourcesTab>('channels');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudMsg, setCloudMsg] = useState<string | null>(null);
+  const appVersion = Constants.expoConfig?.version || '0.2.1';
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [releaseInfo, setReleaseInfo] = useState<AppReleaseCheck | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
 
   const connectedCount = [
     sourcesOverview.xiaohongshu.connected,
@@ -579,6 +587,114 @@ export default function SourcesScreen() {
                     }}
                   >
                     {cloudMsg}
+                  </Text>
+                )}
+              </View>
+            </View>
+
+            {/* App 版本与检查更新 */}
+            <View style={styles.groupSection}>
+              <Text style={[styles.groupLabel, { color: theme.textMuted }]}>
+                App 版本与更新升级
+              </Text>
+              <View
+                style={[
+                  styles.groupedCard,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.groupedRow,
+                    { borderBottomWidth: 1, borderBottomColor: theme.borderSubtle },
+                  ]}
+                >
+                  <View style={[styles.iconSquare, { backgroundColor: theme.surfaceMuted }]}>
+                    <Download size={16} color={theme.textSecondary} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>
+                      当前版本 v{appVersion}
+                    </Text>
+                    <Text style={[styles.rowSub, { color: theme.textMuted }]} numberOfLines={2}>
+                      {releaseInfo
+                        ? releaseInfo.hasUpdate
+                          ? `发现新版本 v${releaseInfo.latestVersion}${
+                              releaseInfo.assetSizeMB ? `（${releaseInfo.assetSizeMB} MB）` : ''
+                            }`
+                          : `已是最新版（GitHub 最新 v${releaseInfo.latestVersion}）`
+                        : '点击右侧按钮检查 GitHub Releases 最新版本'}
+                    </Text>
+                  </View>
+                  <Pressable
+                    disabled={checkingUpdate}
+                    onPress={async () => {
+                      triggerTapHaptic();
+                      setCheckingUpdate(true);
+                      setUpdateError(null);
+                      try {
+                        const info = await checkLatestAppRelease(appVersion);
+                        setReleaseInfo(info);
+                      } catch (err) {
+                        setUpdateError(err instanceof Error ? err.message : '检查更新失败');
+                      } finally {
+                        setCheckingUpdate(false);
+                      }
+                    }}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 7,
+                      borderRadius: 9,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      backgroundColor: theme.bg,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text }}>
+                      {checkingUpdate ? '检查中…' : '检查更新'}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {releaseInfo?.hasUpdate && (
+                  <View style={{ padding: 12, gap: 8 }}>
+                    {!!releaseInfo.notes && (
+                      <Text
+                        style={{ fontSize: 12, color: theme.textSecondary, lineHeight: 17 }}
+                        numberOfLines={4}
+                      >
+                        {releaseInfo.notes}
+                      </Text>
+                    )}
+                    <Pressable
+                      onPress={() => {
+                        triggerTapHaptic();
+                        Linking.openURL(releaseInfo.apkUrl || releaseInfo.releaseUrl).catch(() => {});
+                      }}
+                      style={{
+                        paddingVertical: 10,
+                        borderRadius: 9,
+                        backgroundColor: theme.accent,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: '#FFFFFF' }}>
+                        下载新版 APK 升级（v{releaseInfo.latestVersion}）
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+
+                {!!updateError && (
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: theme.accentText,
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                    }}
+                  >
+                    {updateError}
                   </Text>
                 )}
               </View>

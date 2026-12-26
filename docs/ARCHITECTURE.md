@@ -112,8 +112,8 @@
 **写盘可靠性**：所有 JSON 数据仓经 `atomicWriteFile`（写 `.tmp-<pid>` 后 `renameSync` 覆盖）落盘，防止进程中断留下半截文件；
 `upsertDoc` / `appendIngestLog` 的读-改-写均为单进程内同步连续操作，并发池不会互相覆盖。已用并发请求实测无丢失、无临时残留。
 
-- **个人自用阶段（极简低成本）**：
-  - 数据层：SQLite / Cloudflare D1（存 `documents`, `collections`, `notes`, `syntheses`）+ Cloudflare R2（存转存后的配图与生成 SVG）。
-  - 客户端缓存：Android 与 Web 均缓存最近阅读与知识体系 JSON，确保弱网/地铁通勤时秒开、零卡顿。
+- **个人自用阶段（已落地极简零费用云同步）**：
+  - 数据层：本地引擎 `documents.json` 为主仓，运行 `npm run publish-r2`（或 `POST /api/publish-r2`）将脱敏 `feed.json` 推送到个人 **Cloudflare R2**（`https://img.jackeylove.me/folio/feed.json`，10GB 免费额度预检 + 零出站费）。
+  - 客户端热更新与离线缓存：Android 与 Web 启动时优先读取 `AsyncStorage` 缓存实现秒开；本地引擎 `:8787` 离线时自动从 R2 Feed 热更新拉取最新全文与配图，彻底告别每次新增内容都重编 APK。
 - **对外发布阶段**：
   - 升级为 Supabase / PostgreSQL（带 Row-Level Security 隔离用户私密专辑如 `locked: true` 板块），通过 EAS Build 产出正式 Android APK / AAB 并接入 OTA 更新（`eas update`）。

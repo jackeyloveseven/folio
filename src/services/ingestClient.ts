@@ -18,6 +18,78 @@ function resolveDefaultServerUrl(): string {
 
 export const DEFAULT_INGEST_SERVER = resolveDefaultServerUrl();
 export const DEFAULT_CLOUD_FEED_URL = 'https://img.jackeylove.me/folio/feed.json';
+export const APP_GITHUB_REPO = 'jackeyloveseven/folio';
+
+export interface AppReleaseCheck {
+  currentVersion: string;
+  latestVersion: string;
+  hasUpdate: boolean;
+  apkUrl: string;
+  releaseUrl: string;
+  notes: string;
+  assetName: string;
+  assetSizeMB?: number;
+}
+
+export function compareSemver(a: string, b: string): number {
+  const pa = a.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+export async function checkLatestAppRelease(
+  currentVersion = '0.2.1'
+): Promise<AppReleaseCheck> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(
+      `https://api.github.com/repos/${APP_GITHUB_REPO}/releases/latest`,
+      {
+        headers: { Accept: 'application/vnd.github+json' },
+        cache: 'no-store',
+        signal: controller.signal,
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`检查更新失败（GitHub HTTP ${res.status}）`);
+    }
+    const data = (await res.json()) as {
+      tag_name?: string;
+      name?: string;
+      body?: string;
+      html_url?: string;
+      assets?: { name?: string; browser_download_url?: string; size?: number }[];
+    };
+    const latestVersion = String(data.tag_name || '').replace(/^v/i, '') || currentVersion;
+    const apkAsset = (data.assets || []).find((a) =>
+      String(a.name || '').toLowerCase().endsWith('.apk')
+    );
+    return {
+      currentVersion,
+      latestVersion,
+      hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+      apkUrl: apkAsset?.browser_download_url || '',
+      releaseUrl: data.html_url || `https://github.com/${APP_GITHUB_REPO}/releases`,
+      notes: String(data.body || data.name || '').trim().slice(0, 320),
+      assetName: apkAsset?.name || '',
+      assetSizeMB: apkAsset?.size ? Number((apkAsset.size / (1024 * 1024)).toFixed(1)) : undefined,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('检查 GitHub Release 超时（8s），请确认网络可达');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export const DEFAULT_SOURCES_OVERVIEW: SourcesOverview = {
   xiaohongshu: {
