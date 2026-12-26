@@ -32,19 +32,24 @@
   - [x] 通用网页技术博客正文提取 + Firecrawl / 自定义 HTTP MCP 桥接回退
   - [x] 自动归入 7+2 专辑并落盘 `server/data/documents.json`（凭据隔离存于 `sources.local.json`）
 - [x] 官网与发行版交付：1080p 有声概念短片 + GitHub Pages 旗舰交互官网 + GitHub Releases 双端发行包（Android 原生签名 APK + Windows / macOS / Linux 电脑端便携包）
-- [ ] 编写极简 PC 浏览器插件（Chrome/Edge）：在已登录的小红书收藏夹与 X Bookmarks 页面，一键按专辑批量导出原链接与图文正文入库
+- [x] 编写极简 PC 浏览器插件（Chrome/Edge，见 `extension/README.md`）：在已登录的小红书收藏夹、X Bookmarks 与公众号文章页，一键收录当前页结构化正文/原图（`POST /api/ingest-clip`），或批量导出本页原链接/已渲染帖子入库（`POST /api/ingest` / `POST /api/ingest-clips`，单次上限 20 条）
+- [x] 真实个人平台接口闭环：`POST /api/sources/test`（三平台连通性校验）、`POST /api/sources/sync`（小红书收藏、X API v2 书签、微信 WeWe-RSS/RSSHub 订阅同步）、`PATCH/DELETE /api/documents/:id` 文档专辑调整与删除、首页搜索与「仅显示真实收录」开关、来源页运行诊断卡
 - [ ] 可选升级云端同步后端（Cloudflare D1 + R2）实现公网跨设备实时同步
 
 ---
 
 ## Phase 3 · PC 端知识体系提炼 Skill 真实闭环
-- [ ] 落地 Claude Code Skill `folio-synthesize`（详见 `docs/KNOWLEDGE_SYNTHESIS_SKILL.md`）
-- [ ] 支持按板块增量扫描新增文章 + 用户高亮批注，生成务实少 AI 味的连续演进文档与自定义 SVG 架构图
-- [ ] 板块知识页支持版本历史对比（查看 `v1.1 → v1.2` 新增了哪些认知）与静态网页导出（沉淀为个人可分享的知识库站点）
+- [x] 落地 `folio-synthesize` 能力：以本地引擎 `POST /api/synthesize` + 前端板块页「增量提炼」按钮实现（比外部 Claude Code Skill 更贴近 App 内闭环）
+- [x] 按板块增量扫描新增文章 + 用户高亮批注，由真实 AI 接口产出务实少 AI 味的连续演进文档与版本递增，沿用主题色矢量架构图与原文溯源
+- [x] 板块知识页支持版本历史对比（`GET /api/synthesis-history` + 顶栏「版本历史」浮层，展示每版心智模型、模型名、脉络与相对上一版新增认知）
+- [x] 静态网页导出：`POST /api/export` 生成零依赖单文件暖纸风 HTML 落盘 `exports/`，板块页「导出网页」一键生成并可打开预览，含核心认知、演进脉络与原文溯源、版本历史、收录全文清单
 
 ---
 
 ## Phase 4 · Android 真机深度集成与对外发布准备
+
+_构建配置已就绪_：`app.json` 有 `android.package` 与 fingerprint runtime policy，`eas.json` 有三套构建 profile；
+本机未登录 Expo、无 Android 设备/模拟器，故以下构建与真机项仍未执行。
 - [ ] 接入 `expo-share-intent`：在 Android 小红书 / 微信 / X 里点击系统「分享 → Folio」静默入库
 - [ ] 通过 EAS Build 打出正式 Android APK / AAB，优化列表虚拟化与手势阻尼
 - [ ] 补齐账号体系与私密专辑权限控制（对外发布就绪）

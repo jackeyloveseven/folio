@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -17,6 +17,8 @@ import {
   X,
 } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
+import { askCompanionViaServer } from '@/services/ingestClient';
+import type { CompanionChatTurn } from '@/services/ingestClient';
 import { DraggableSheet } from '@/components/ui/DraggableSheet';
 import { triggerSuccessHaptic, triggerTapHaptic } from '@/utils/haptics';
 import { FONTS } from '@/theme/tokens';
@@ -38,25 +40,12 @@ interface AiCompanionPanelProps {
   onClose: () => void;
 }
 
-function synthesizeCompanionReply(
-  question: string,
-  excerpt: string,
-  docTitle: string
-): string {
-  const q = question.toLowerCase();
-  if (q.includes('大白话') || q.includes('通俗') || q.includes('解释')) {
-    return `直白讲这段话的核心意思：\n\n「${excerpt.slice(0, 48)}…」\n\n本质是在提醒：别把精力浪费在花哨的外围技巧上，先把决定上限的底层机制（输入信噪比、客观验证信号或采样方式）摆正，后面迭代才不会空转。`;
-  }
-  if (q.includes('例子') || q.includes('实战') || q.includes('落地')) {
-    return `结合《${docTitle.slice(0, 22)}》给一个马上能用的实战检查法：\n\n1. 先固定 20~30 条真实难例当回归面板，而不是凭感觉挑好看样本；\n2. 每次改动只动一个变量，同步记录主指标与分项退化情况；\n3. 结论确认后沉淀进本板块的知识脉络，避免下周重踩同一个坑。`;
-  }
-  if (q.includes('反例') || q.includes('局限') || q.includes('风险')) {
-    return `这段结论最容易翻车的边界有两处：\n\n• 数据分布偏移：离线验证器分高，不代表真实线上长尾请求不崩；\n• 过拟合奖励或模板：需要配一条独立的对抗/美学护栏指标，而不是盯死单一标量。`;
-  }
-  return `针对你选中的这段，抓住三个最实在的判断点：\n\n• 卡点在哪：指出了上一个方法真正受限的工程/数学瓶颈；\n• 改法取舍：新方案换来的收益与引入的新代价是否匹配你的场景；\n• 可迁移点：可以直接对照你目前项目里的实验监控和评测链路做排查。`;
-}
+export const AiCompanionPanel: React.FC<AiCompanionPanelProps> = (props) => {
+  const sessionKey = props.visible ? `${props.docId}-${props.blockId}-${props.excerpt.slice(0, 24)}` : 'closed';
+  return <AiCompanionPanelInner key={sessionKey} {...props} />;
+};
 
-export const AiCompanionPanel: React.FC<AiCompanionPanelProps> = ({
+const AiCompanionPanelInner: React.FC<AiCompanionPanelProps> = ({
   visible,
   isDesktop,
   docId,
@@ -65,51 +54,55 @@ export const AiCompanionPanel: React.FC<AiCompanionPanelProps> = ({
   excerpt,
   onClose,
 }) => {
-  const { theme, saveAnnotation } = useApp();
+  const { theme, saveAnnotation, ingestServerUrl } = useApp();
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatItem[]>([]);
   const [thinking, setThinking] = useState(false);
+  const [error, setError] = useState('');
+  const [lastQuestion, setLastQuestion] = useState('');
   const [excerptExpanded, setExcerptExpanded] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const nextIdRef = useRef(1);
 
-  useEffect(() => {
-    if (visible) {
-      setMessages([]);
-      setInput('');
-      setThinking(false);
-      setExcerptExpanded(false);
-    }
-  }, [visible, blockId, excerpt]);
-
-  const sendQuestion = (q: string) => {
+  const sendQuestion = async (q: string) => {
     const trimmed = q.trim();
     if (!trimmed || thinking) return;
     triggerTapHaptic();
     const userMsg: ChatItem = {
-      id: `u-${Date.now()}`,
+      id: `u-${nextIdRef.current++}`,
       role: 'user',
       text: trimmed,
     };
+    const history: CompanionChatTurn[] = messages.map((m) => ({ role: m.role, text: m.text }));
     setMessages((prev) => [...prev, userMsg]);
     setInput('');
     setThinking(true);
+    setError('');
+    setLastQuestion(trimmed);
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     }, 40);
 
-    // 模拟 Claude 思考节拍，避免生硬瞬时吐字
-    setTimeout(() => {
-      const replyMsg: ChatItem = {
-        id: `a-${Date.now() + 1}`,
-        role: 'assistant',
-        text: synthesizeCompanionReply(trimmed, excerpt, docTitle),
-      };
-      setMessages((prev) => [...prev, replyMsg]);
+    try {
+      const result = await askCompanionViaServer({
+        question: trimmed,
+        excerpt,
+        docTitle,
+        history,
+        serverUrl: ingestServerUrl,
+      });
+      setMessages((prev) => [
+        ...prev,
+        { id: `a-${nextIdRef.current++}`, role: 'assistant', text: result.answer },
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '伴读请求失败');
+    } finally {
       setThinking(false);
       setTimeout(() => {
         scrollRef.current?.scrollToEnd({ animated: true });
       }, 60);
-    }, 320);
+    }
   };
 
   const handleSaveToNote = (msgId: string, answerText: string) => {
@@ -290,6 +283,24 @@ export const AiCompanionPanel: React.FC<AiCompanionPanelProps> = ({
             <Text style={[styles.thinkingText, { color: theme.textMuted }]}>
               正在结合原文语境整理回答…
             </Text>
+          </View>
+        )}
+
+        {!!error && !thinking && (
+          <View
+            style={[
+              styles.errorBox,
+              { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+            ]}
+          >
+            <Text style={{ fontSize: 12.5, lineHeight: 19, color: theme.accentText }}>
+              伴读暂不可用：{error}
+            </Text>
+            <Pressable onPress={() => sendQuestion(lastQuestion)} style={styles.retryBtn}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.accent }}>
+                重试
+              </Text>
+            </Pressable>
           </View>
         )}
       </ScrollView>
@@ -488,6 +499,18 @@ const styles = StyleSheet.create({
   },
   thinkingText: {
     fontSize: 12.5,
+  },
+  errorBox: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 8,
+  },
+  retryBtn: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 99,
   },
   inputDock: {
     paddingHorizontal: 14,

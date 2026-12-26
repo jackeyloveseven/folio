@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0%20Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node 22 Zero-Dep](https://img.shields.io/badge/Ingest%20Engine-Node%2022%20Zero--Dep-4B7A57?style=flat-square)](./server/ingest-server.mjs)
 
-[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [下载双端发行版（Releases）](https://github.com/jackeyloveseven/folio/releases) · [观看 1080p 产品短片](https://jackeyloveseven.github.io/folio/#cinema) · [系统架构](./docs/ARCHITECTURE.md) · [PC 端知识提炼 Skill 规范](./docs/KNOWLEDGE_SYNTHESIS_SKILL.md) · [迭代路线图](./docs/ROADMAP.md)
+[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [下载双端发行版（Releases）](https://github.com/jackeyloveseven/folio/releases) · [观看 1080p 产品短片](https://jackeyloveseven.github.io/folio/#cinema) · [系统架构](./docs/ARCHITECTURE.md) · [本地 API 参考](./docs/API.md) · [PC 端知识提炼 Skill 规范](./docs/KNOWLEDGE_SYNTHESIS_SKILL.md) · [迭代路线图](./docs/ROADMAP.md)
 
 <br/>
 
@@ -161,6 +161,78 @@ npx expo start --web
 
 > **Windows 常见问题**：若启动 Metro 时看到 `dotslash error: failed to create directory ...\AppData\Local\dotslash\... (os error 5)`，这是 React Native DevTools 自动拉取缓存目录权限冲突（已自动回退 fallback，不影响运行）；可清理该目录或设置 `$env:DOTSLASH_CACHE="$env:TEMP\dotslash-cache"` 消除提示。
 
+### 4. 浏览器收录插件（已登录的小红书 / 微信 / X）
+
+Chrome / Edge 打开 `chrome://extensions` → 开发者模式 → 「加载已解压的扩展程序」选择 [`extension/`](./extension/README.md)。
+在已登录的收藏夹、公众号文章或 X Bookmarks 页面点插件图标，即可把当前页正文与原图送往 `POST /api/ingest-clip`，
+或批量把本页链接送往 `/api/ingest`。插件只复用浏览器合法登录态，不读取、不上传任何 Cookie。
+
+引擎离线时，批量链接与 PDF / arXiv 导入不再插入"离线演示"假文档，而是明确提示启动 `npm run ingest-server`
+（或核对「来源 → 引擎与日志」里的引擎地址），并可一键转「文本快录」先记下内容。
+
+**配图离线可读**：`/api/image-proxy` 把成功代理的图片按 URL hash 幂等缓存到 `server/data/image-cache/`
+（已 `.gitignore`，200MB 预算内只增不删），命中时直接读本地文件；上游失效或断网后已读过的配图仍可显示。
+响应头 `X-Folio-Cache: MISS|HIT|BYPASS` 与 `GET /api/image-cache/status` 可查看命中情况；
+代理超时可用 `FOLIO_IMAGE_TIMEOUT_MS` 调整。
+
+**批量并发**：`POST /api/ingest` 以并发池（同时 3 条）抓取去重后的链接（单次上限 20 条），响应带 `elapsedMs`；
+前端请求 120s 超时并给出可操作提示。实测三条真实链接串行 7.7s → 并发 2.6s。
+
+本机所有 JSON 数据仓统一走「临时文件 + 重命名」原子写（避免半截 JSON 损坏整仓），
+并发请求下的读-改-写为同步连续操作；已用 6 个并发请求验证 3 篇快录与 3 条日志零丢失、无临时文件残留。
+
+**MCP / Firecrawl 桥接已实测**：`POST /api/sources/config` 保存的 `mcp` 配置即时生效，
+`preferMcpForWeb` 开启时优先走桥接、关闭时直抓正文不足再回退；两条分支均已用本地 mock 桥接端点验证
+`markdownToBlocks` 重排与质量闸门放行。
+
+前端所有引擎请求（批量链接 / 文本快录 / PDF 导入 / 伴读 / 提炼 / 导出）均带超时与可操作错误提示；
+未附原帖链接的文本快录会生成唯一 `originalUrl`，连续多篇快录不会互相覆盖。
+
+**Reader 兜底可诊断**：`FOLIO_JINA_BASE_URL`（默认 `https://r.jina.ai`）、`FOLIO_JINA_KEY`（可选 Bearer，密钥不回显）、
+`FOLIO_JINA_READER=0` 控制公开 Reader 通道；`/api/health` 的 `reader` 字段给出 `enabled/baseUrl/hasKey/lastError`，
+抓取失败提示会附带最近一次 Reader 故障原因。已用本地 mock Reader 端点验证「直抓正文不足 → Reader 重排入库」完整链路。
+
+### 5. 伴读问答（真实 AI 接口）
+
+阅读器里的「问 Claude 伴读」已改为真实请求：选中段落 + 文档标题 + 最近对话由 `POST /api/ask` 组装，
+经 OpenAI 兼容 `chat/completions` 接口作答，失败时显示可操作错误而不是模板答案。默认使用本机 Magpie 网关
+`http://127.0.0.1:3425/v1`，可用以下引擎环境变量换成任意自建/云端端点（密钥只从环境变量读，绝不回显）：
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `FOLIO_AI_BASE_URL` | `http://127.0.0.1:3425/v1` | OpenAI 兼容端点前缀 |
+| `FOLIO_AI_MODEL` | `clinepass/cline-pass/deepseek-v4.1-flash` | 首选模型 |
+| `FOLIO_AI_KEY` / `MAGPIE_GATEWAY_KEY` | 空 | Bearer 鉴权密钥 |
+| `FOLIO_AI_FALLBACK` | 启用 | 设 `0` 关闭「`/models` 动态候选 + 缓存上次成功模型」的自动回退 |
+| `FOLIO_AI_TIMEOUT_MS` | `60000` | 单次上游调用超时 |
+
+`/api/health` 的 `ai` 字段只返回 `baseUrl` / `model` / `hasKey` / `configured`，便于检查就绪状态。
+
+同一套 AI 通道还驱动 `POST /api/synthesize`：板块页「增量提炼」把该板块真实收录全文与你的高亮批注送进引擎，
+由模型按「问题 → 改法 → 收益 → 新瓶颈」产出结构化 `KnowledgeSynthesis`（版本号递增、每条脉络带原文溯源），
+失败时在页面顶部明确报错而非写入模板文案。
+每次提炼按板块留档到 `server/data/syntheses.local.json`，顶栏「版本历史」可查看各版心智模型与相对上一版新增的脉络。
+
+板块页「导出网页」会把当前知识体系、版本历史、脉络溯源与收录全文清单生成**零外部依赖的单文件 HTML**，
+落盘 `exports/`（已 `.gitignore`）并可直接打开预览，方便归档或分享为个人知识库静态页。
+
+「来源体系 → 平台连接」里的同步按钮也已改为**真实刷新**：从 `/api/health` 与 `/api/documents` 拉取引擎已落盘的收录，
+只把新增的真实文档合并进列表并写入导入日志；不再插入预置示范文档，引擎离线时明确报错。
+
+**阅读状态持久化**：高亮批注与阅读进度由 `GET/POST /api/state` 存入 `server/data/app-state.local.json`
+（同样已被 `.gitignore` 排除），App 启动时恢复、变更后防抖 700ms 自动回写，刷新页面或换浏览器不再丢失笔记与「已消化」状态。
+
+**导入日志持久化**：`GET/POST /api/logs` 把「来源体系 → 引擎与日志」的每条导入明细落盘
+`server/data/ingest-logs.local.json`（最多 30 条），启动时恢复，收录/同步/提炼记录刷新后仍在。
+
+### 6. EAS 构建准备（Android / OTA）
+
+`app.json` 已配置 `android.package: com.folio.reader` 与 `runtimeVersion: { "policy": "fingerprint" }`（原生层变化时自动更新兼容版本）；
+`eas.json` 提供 `development` / `preview` / `production` 三套构建 profile 与 `production` 提交配置。
+登录 Expo 账号后即可执行 `npx eas-cli@latest build --platform android --profile preview` 或
+`npx eas-cli@latest update --channel production`。当前机器未登录 Expo、无已授权的 Android 设备/模拟器，
+因此未执行真实云端构建；`npx @expo/agent-cli status` 显示 Expo Go 兼容、`ota: safe to publish`。
+
 ---
 
 ## 目录结构
@@ -170,10 +242,14 @@ folio/
 ├── docs/
 │   ├── index.html                         # GitHub Pages 暖纸风项目介绍网页（零构建直出）
 │   ├── ARCHITECTURE.md                    # 系统架构、Block AST 协议与多平台采集方案
+│   ├── API.md                             # 本地引擎接口 / 环境变量 / 数据文件参考
 │   ├── KNOWLEDGE_SYNTHESIS_SKILL.md       # PC 端模型提炼知识体系 Skill 规范与契约
 │   └── ROADMAP.md                         # 分阶段迭代路线图
+├── extension/                             # Chrome/Edge 收录插件（MV3：content / background / popup）
+│   └── selfcheck.mjs                      # 零依赖提取器自检（node extension/selfcheck.mjs）
 ├── server/
-│   └── ingest-server.mjs                  # 零依赖本地多平台抓取服务与防盗链图片代理
+│   ├── ingest-server.mjs                  # 零依赖本地多平台抓取服务与防盗链图片代理
+│   └── data/                              # 本机数据仓（正文 / 凭据 / 状态 / 日志 / 版本 / 图片缓存，均已 gitignore）
 ├── src/
 │   ├── app/
 │   │   ├── +html.tsx                      # Web 字体加载（Newsreader / Noto Serif SC / Inter）
@@ -197,8 +273,12 @@ folio/
 │   ├── theme/tokens.ts                    # 暖纸 / 羊皮 / 暖炭三套语义色板
 │   └── utils/haptics.ts                   # 原生轻触震动反馈
 ├── app.json
+├── eas.json                               # EAS Build / Submit / Update 构建 profile
+├── eslint.config.js                       # Expo flat lint 配置
 ├── package.json
 └── tsconfig.json
+
+构建与运行产物：`dist/`（桌面 Web 前端同源托管）、`exports/`（导出的静态知识页）、`backups/`（改动备份与验证样本）。
 ```
 
 ---
@@ -208,9 +288,9 @@ folio/
 - [x] **Phase 1**：Expo SDK 58 原生跨端原型、暖纸/羊皮/暖炭三主题、Block AST 引擎、7+2 专辑与 Diffusion RL 演进知识页
 - [x] **Phase 1.5**：Substack × X × Claude 三层渐进披露阅读架构全量精修（Editorial 无框流、悬浮 Reading Dock、笔记回跳原段落定位、桌面三栏严格归属与阅读快捷键、跨端自适应 `DraggableSheet`、双视角来源体系）
 - [x] **Phase 2（本地闭环 & 双端发行）**：零依赖多平台抓取服务（内置同源 `dist/` 桌面托管 + 微信/X/小红书/arXiv/PDF + 防盗链图片代理 + MCP 桥接）、1080p 概念短片与 GitHub Pages 互动官网、GitHub Releases 安卓原生 APK 与电脑端便携包
-- [ ] **Phase 2（批量采集）**：Chrome/Edge 极简收藏夹批量导出插件 + 可选 Cloudflare D1/R2 云同步
-- [ ] **Phase 3**：落地 PC 端 Claude Code Skill `folio-synthesize`，实现按板块增量提炼知识体系与静态站点导出
-- [ ] **Phase 4**：接入 Android `expo-share-intent` 系统分享静默入库 + EAS Build 打包发布
+- [x] **Phase 2（批量采集）**：[Chrome/Edge 浏览器收录插件](./extension/README.md)（当前页结构化收录 + 收藏夹批量导出 + 质量闸门 + 本地引擎 `clip` 接口）；可选 Cloudflare D1/R2 云同步待定
+- [x] **Phase 3**：以本地引擎 `POST /api/synthesize` + 板块页「增量提炼」落地知识体系增量提炼，支持版本历史对比与零依赖单文件静态网页导出（详见 `docs/ROADMAP.md`）
+- [ ] **Phase 4**：构建配置已就绪（`android.package` / fingerprint runtime policy / `eas.json` 三套 profile）；仍待接入 Android `expo-share-intent` 系统分享、EAS 云端构建与真机验证（本机未登录 Expo、无已授权设备）
 - [ ] **Phase 5**：基于预留 `mediaType: 'video'` 扩展 B 站 / YouTube / 小红书视频图文章节化精读
 
 详细说明见 [`docs/ROADMAP.md`](./docs/ROADMAP.md)。

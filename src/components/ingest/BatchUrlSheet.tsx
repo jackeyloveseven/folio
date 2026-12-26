@@ -52,8 +52,6 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
     ingestServerOnline,
     ingestServerUrl,
     addDocuments,
-    addDocument,
-    createDocFromUrl,
     recordIngestLog,
   } = useApp();
 
@@ -61,7 +59,7 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
   const [selectedColId, setSelectedColId] = useState('');
   const [running, setRunning] = useState(false);
   const [createdDocs, setCreatedDocs] = useState<KnowledgeDocument[]>([]);
-  const [errorList, setErrorList] = useState<Array<{ url: string; message: string }>>([]);
+  const [errorList, setErrorList] = useState<{ url: string; message: string }[]>([]);
   const [fatalError, setFatalError] = useState<string | null>(null);
 
   const parsedUrls = useMemo(() => {
@@ -78,44 +76,22 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
     return out;
   }, [urlInput]);
 
-  const handleRun = async (forceOfflineDemo = false) => {
+  const handleRun = async () => {
     if (parsedUrls.length === 0) return;
     triggerTapHaptic();
     setFatalError(null);
     setErrorList([]);
     setCreatedDocs([]);
-    setRunning(true);
 
-    if (forceOfflineDemo || !ingestServerOnline) {
-      setTimeout(() => {
-        const docs = parsedUrls.map((u) => {
-          const base = createDocFromUrl(u);
-          const adjusted: KnowledgeDocument = selectedColId
-            ? {
-                ...base,
-                collectionId: selectedColId,
-                topic:
-                  collections.find((c) => c.id === selectedColId)?.name ?? base.topic,
-              }
-            : base;
-          addDocument(adjusted);
-          recordIngestLog({
-            kind: 'url',
-            title: adjusted.title,
-            target: u,
-            status: 'success',
-            detail: '离线演示模式重构入库',
-            docId: adjusted.id,
-          });
-          return adjusted;
-        });
-        setCreatedDocs(docs);
-        setRunning(false);
-        triggerSuccessHaptic();
-      }, 650);
+    // 引擎离线时不插入任何演示文档，只给出可操作的排查提示。
+    if (!ingestServerOnline) {
+      setFatalError(
+        '本地引擎未连接：请先运行 npm run ingest-server，或在「来源 → 引擎与日志」检查引擎地址；也可先用「改用文本快录」记下内容。'
+      );
       return;
     }
 
+    setRunning(true);
     try {
       const res = await ingestUrlsViaServer({
         urls: parsedUrls,
@@ -325,11 +301,6 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
                     改用文本快录 →
                   </Text>
                 </Pressable>
-                <Pressable onPress={() => handleRun(true)}>
-                  <Text style={{ fontSize: 12, color: theme.textSecondary }}>
-                    离线演示预览
-                  </Text>
-                </Pressable>
               </View>
             </View>
           </View>
@@ -390,7 +361,7 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
 
         <Pressable
           disabled={running || parsedUrls.length === 0}
-          onPress={() => handleRun(false)}
+          onPress={handleRun}
           style={[
             styles.submitBtn,
             {
@@ -418,7 +389,7 @@ export const BatchUrlSheet: React.FC<BatchUrlSheetProps> = ({
               ? `正在批量提取与重排（${parsedUrls.length} 条）...`
               : ingestServerOnline
               ? `真实抓取并入库（${parsedUrls.length} 条）`
-              : `离线演示导入（${parsedUrls.length} 条）`}
+              : '引擎未连接（点击查看原因）'}
           </Text>
         </Pressable>
       </View>

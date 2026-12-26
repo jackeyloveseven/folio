@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -17,13 +18,17 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
+  Download,
   HelpCircle,
+  History,
   Lock,
   Maximize2,
   Sparkles,
   X,
 } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
+import { exportCollectionViaServer, fetchSynthesisHistory } from '@/services/ingestClient';
+import type { SynthesisVersion } from '@/services/ingestClient';
 import { ArticleCard } from '@/components/feed/ArticleCard';
 import { PaperFigure } from '@/components/illustrations/PaperFigures';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
@@ -45,6 +50,7 @@ export default function CollectionDetailScreen() {
     getSynthesisByCollectionId,
     getDocumentById,
     resynthesizeCollection,
+    ingestServerUrl,
   } = useApp();
 
   const collection = getCollectionById(resolvedId ?? '') ?? collections[0];
@@ -52,6 +58,13 @@ export default function CollectionDetailScreen() {
 
   const [activeTab, setActiveTab] = useState<'synthesis' | 'docs'>('synthesis');
   const [synthesizing, setSynthesizing] = useState(false);
+  const [skillError, setSkillError] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyVersions, setHistoryVersions] = useState<SynthesisVersion[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<{ relativePath: string; url: string } | null>(null);
+  const [exportError, setExportError] = useState('');
   const [lightboxOpen, setLightboxOpen] = useState(false);
   // 渐进披露：高频踩坑与开放问题默认折叠，聚焦演进架构图与阶段拆解
   const [pitfallsOpen, setPitfallsOpen] = useState(false);
@@ -62,15 +75,66 @@ export default function CollectionDetailScreen() {
     [documents, collection.id]
   );
 
-  const handleRunSkill = () => {
+  const handleRunSkill = async () => {
     if (synthesizing) return;
     triggerTapHaptic();
     setSynthesizing(true);
-    setTimeout(() => {
-      resynthesizeCollection(collection.id);
+    setSkillError('');
+    try {
+      const versions = await resynthesizeCollection(collection.id);
+      if (versions.length > 0) setHistoryVersions(versions);
       triggerSuccessHaptic();
+    } catch (err) {
+      setSkillError(err instanceof Error ? err.message : '提炼失败');
+    } finally {
       setSynthesizing(false);
-    }, 800);
+    }
+  };
+
+  const handleOpenHistory = async () => {
+    triggerTapHaptic();
+    setHistoryOpen(true);
+    setSelectedVersion(null);
+    const versions = await fetchSynthesisHistory(collection.id);
+    if (versions.length > 0) setHistoryVersions(versions);
+  };
+
+  const handleExport = async () => {
+    triggerTapHaptic();
+    setExporting(true);
+    setExportError('');
+    setExportResult(null);
+    try {
+      const result = await exportCollectionViaServer({
+        collectionId: collection.id,
+        collectionName: collection.name,
+        collectionDescription: collection.description,
+        synthesis,
+        documents: colDocs.map((d) => ({
+          id: d.id,
+          title: d.title,
+          subtitle: d.subtitle,
+          author: d.author,
+          source: d.source,
+          originalUrl: d.originalUrl,
+        })),
+        serverUrl: ingestServerUrl,
+      });
+      setExportResult({ relativePath: result.relativePath, url: result.url });
+      triggerSuccessHaptic();
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : '导出失败');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // 相对上一版新增的脉络标题，用来回答「这一版多了哪些认知」。
+  const addedPillarTitles = (version: SynthesisVersion, index: number): string[] => {
+    const older = historyVersions[index + 1];
+    if (!older) return version.pillars.map((p) => p.title);
+    const seen = new Set(older.pillars.map((p) => p.title));
+    return version.pillars.map((p) => p.title).filter((t) => !seen.has(t));
   };
 
   return (
@@ -98,26 +162,98 @@ export default function CollectionDetailScreen() {
           </Text>
         </Pressable>
 
-        <Pressable
-          onPress={handleRunSkill}
-          disabled={synthesizing}
+        <View style={styles.topActions}>
+          <Pressable
+            onPress={handleExport}
+            disabled={exporting}
+            style={[
+              styles.historyBtn,
+              { borderColor: theme.border, backgroundColor: theme.surface },
+            ]}
+          >
+            <Download size={13} color={theme.textSecondary} />
+            <Text style={[styles.historyBtnText, { color: theme.textSecondary }]}>
+              {exporting ? '导出中…' : '导出网页'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={handleOpenHistory}
+            style={[
+              styles.historyBtn,
+              { borderColor: theme.border, backgroundColor: theme.surface },
+            ]}
+          >
+            <History size={13} color={theme.textSecondary} />
+            <Text style={[styles.historyBtnText, { color: theme.textSecondary }]}>
+              版本历史
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={handleRunSkill}
+            disabled={synthesizing}
+            style={[
+              styles.skillBtn,
+              {
+                backgroundColor: synthesizing ? theme.surfaceMuted : theme.accentSoft,
+              },
+            ]}
+          >
+            <Cpu size={13.5} color={theme.accent} />
+            <Text style={[styles.skillBtnText, { color: theme.accentText }]}>
+              {synthesizing
+                ? '提炼中…'
+                : synthesis
+                ? '增量提炼'
+                : '生成体系'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {!!skillError && (
+        <View
           style={[
-            styles.skillBtn,
-            {
-              backgroundColor: synthesizing ? theme.surfaceMuted : theme.accentSoft,
-            },
+            styles.skillErrorBar,
+            { backgroundColor: theme.surfaceMuted, borderBottomColor: theme.borderSubtle },
           ]}
         >
-          <Cpu size={13.5} color={theme.accent} />
-          <Text style={[styles.skillBtnText, { color: theme.accentText }]}>
-            {synthesizing
-              ? '提炼中…'
-              : synthesis
-              ? '增量提炼'
-              : '生成体系'}
+          <Text style={{ fontSize: 12.5, color: theme.accentText }} numberOfLines={2}>
+            提炼失败：{skillError}
           </Text>
-        </Pressable>
-      </View>
+        </View>
+      )}
+
+      {(!!exportResult || !!exportError) && (
+        <View
+          style={[
+            styles.skillErrorBar,
+            { backgroundColor: theme.surfaceMuted, borderBottomColor: theme.borderSubtle },
+          ]}
+        >
+          <Text
+            style={{
+              fontSize: 12.5,
+              color: exportError ? theme.accentText : theme.textSecondary,
+            }}
+          >
+            {exportError
+              ? `导出失败：${exportError}`
+              : `已导出：${exportResult?.relativePath}（单文件静态页，可直接分享）`}
+          </Text>
+          {!!exportResult && (
+            <Pressable
+              onPress={() =>
+                Linking.openURL(`${ingestServerUrl}${exportResult.url}`).catch(() => {})
+              }
+              style={{ alignSelf: 'flex-start', paddingVertical: 4 }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.accent }}>
+                打开预览 ↗
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -554,6 +690,103 @@ export default function CollectionDetailScreen() {
           )}
         </Pressable>
       </Modal>
+
+      {/* 版本历史：每次增量提炼的留档，以及相对上一版新增的认知脉络 */}
+      <Modal
+        visible={historyOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHistoryOpen(false)}
+      >
+        <Pressable style={styles.historyBackdrop} onPress={() => setHistoryOpen(false)}>
+          <Pressable
+            style={[styles.historyCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.historyHeader}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[styles.historyTitle, { color: theme.text, fontFamily: FONTS.serif }]}
+                >
+                  版本历史 · {collection.name}
+                </Text>
+                <Text style={{ fontSize: 12, color: theme.textMuted, marginTop: 3 }}>
+                  共 {historyVersions.length} 版 · 每次增量提炼自动留档
+                </Text>
+              </View>
+              <Pressable onPress={() => setHistoryOpen(false)} hitSlop={8}>
+                <X size={18} color={theme.textMuted} />
+              </Pressable>
+            </View>
+            <ScrollView style={styles.historyScroll} contentContainerStyle={{ gap: 10, paddingBottom: 16 }}>
+              {historyVersions.length === 0 ? (
+                <Text style={{ fontSize: 13, color: theme.textMuted, lineHeight: 20 }}>
+                  暂无留档版本。点「增量提炼」后，本板块每次 AI 提炼都会自动记录在这里。
+                </Text>
+              ) : (
+                historyVersions.map((v, idx) => {
+                  const added = addedPillarTitles(v, idx);
+                  const expanded = selectedVersion === v.version;
+                  return (
+                    <Pressable
+                      key={v.version}
+                      onPress={() => setSelectedVersion(expanded ? null : v.version)}
+                      style={[
+                        styles.versionCard,
+                        { backgroundColor: theme.bg, borderColor: theme.border },
+                      ]}
+                    >
+                      <View style={styles.versionHead}>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: theme.accentText }}>
+                          {v.version}
+                        </Text>
+                        <Text style={{ fontSize: 11.5, color: theme.textMuted }}>
+                          {v.synthesizedDocCount} 篇 · {v.modelLabel.split(' · ')[0]}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{ fontSize: 12.5, lineHeight: 19, color: theme.textSecondary }}
+                        numberOfLines={expanded ? undefined : 2}
+                      >
+                        {v.coreMentalModel}
+                      </Text>
+                      {added.length > 0 && (
+                        <View style={styles.addedWrap}>
+                          <Text style={{ fontSize: 11, color: theme.accent }}>
+                            相对上一版新增 {added.length} 条脉络
+                          </Text>
+                          {added.map((t) => (
+                            <Text key={t} style={{ fontSize: 12, color: theme.text, lineHeight: 18 }}>
+                              · {t}
+                            </Text>
+                          ))}
+                        </View>
+                      )}
+                      {expanded && (
+                        <View style={{ gap: 6, marginTop: 6 }}>
+                          {v.pillars.map((p) => (
+                            <View key={p.title}>
+                              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text }}>
+                                {p.title}
+                              </Text>
+                              <Text style={{ fontSize: 12, color: theme.textMuted, lineHeight: 18 }}>
+                                {p.summary}
+                              </Text>
+                            </View>
+                          ))}
+                          <Text style={{ fontSize: 11.5, color: theme.textMuted }}>
+                            踩坑 {v.pitfalls.length} 条 · 开放问题 {v.openQuestions.length} 条
+                          </Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  );
+                })
+              )}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -569,6 +802,73 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
     borderBottomWidth: 1,
+  },
+  skillErrorBar: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  topActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  historyBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderRadius: 99,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  historyBtnText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  historyBackdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(20, 18, 16, 0.42)',
+    padding: 18,
+  },
+  historyCard: {
+    width: '100%',
+    maxWidth: 620,
+    maxHeight: '78%',
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 16,
+  },
+  historyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 12,
+  },
+  historyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  historyScroll: {
+    flexGrow: 0,
+  },
+  versionCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  versionHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  addedWrap: {
+    gap: 3,
+    paddingTop: 4,
   },
   backBtn: {
     flexDirection: 'row',

@@ -110,7 +110,7 @@ export const TypographySheet: React.FC<TypographySheetProps> = ({
             [
               { id: 'serif', label: '社论衬线', sample: 'Aa 拾页' },
               { id: 'sans', label: '清晰无衬线', sample: 'Aa 拾页' },
-            ] as Array<{ id: FontStyleId; label: string; sample: string }>
+            ] as { id: FontStyleId; label: string; sample: string }[]
           ).map((item) => {
             const active = prefs.fontStyle === item.id;
             return (

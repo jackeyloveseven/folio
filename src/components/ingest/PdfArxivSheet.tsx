@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -15,8 +15,11 @@ import {
   ArrowRight,
   BookOpenText,
   CheckCircle2,
+  FileText,
   FileUp,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react-native';
 import { KnowledgeDocument } from '@/domain/types';
 import { useApp } from '@/store/AppContext';
@@ -28,6 +31,35 @@ interface PdfArxivSheetProps {
   onClose: () => void;
 }
 
+interface PdfQueueItem {
+  id: string;
+  fileName: string;
+  sizeKB: number;
+  base64Data: string;
+  status: 'pending' | 'uploading' | 'done' | 'error';
+  doc?: KnowledgeDocument;
+  error?: string;
+}
+
+function extractArxivSpecs(raw: string): { id: string; url: string }[] {
+  const specs: { id: string; url: string }[] = [];
+  const seen = new Set<string>();
+  const matches =
+    raw.match(
+      /(?:https?:\/\/arxiv\.org\/(?:abs|pdf|html)\/|arXiv:)?(\d{4}\.\d{4,5}(?:v\d+)?)/gi
+    ) ?? [];
+  for (const m of matches) {
+    const idMatch = m.match(/(\d{4}\.\d{4,5}(?:v\d+)?)/i);
+    if (!idMatch) continue;
+    const id = idMatch[1];
+    if (seen.has(id)) continue;
+    seen.add(id);
+    specs.push({ id, url: `https://arxiv.org/abs/${id}` });
+    if (specs.length >= 20) break;
+  }
+  return specs;
+}
+
 export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
   const router = useRouter();
   const {
@@ -36,121 +68,167 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
     ingestServerOnline,
     ingestServerUrl,
     addDocument,
-    createDocFromUrl,
+    addDocuments,
     recordIngestLog,
   } = useApp();
 
   const [mode, setMode] = useState<'arxiv' | 'pdf'>('arxiv');
-  const [selectedColId, setSelectedColId] = useState('col-rl-reward');
+  const [selectedColId, setSelectedColId] = useState('');
   const [arxivInput, setArxivInput] = useState('');
 
-  // 本地 PDF 状态
-  const [pdfFileName, setPdfFileName] = useState('');
-  const [pdfBase64, setPdfBase64] = useState('');
-  const [pdfCustomTitle, setPdfCustomTitle] = useState('');
+  // 批量本地 PDF 队列状态
+  const [pdfQueue, setPdfQueue] = useState<PdfQueueItem[]>([]);
+  const [dragOver, setDragOver] = useState(false);
+  const dropZoneRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const nextIdRef = useRef(1);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createdDoc, setCreatedDoc] = useState<KnowledgeDocument | null>(null);
+  const [createdDocs, setCreatedDocs] = useState<KnowledgeDocument[]>([]);
+  const [errorList, setErrorList] = useState<{ url: string; message: string }[]>([]);
 
-  const normalizeArxivUrl = (raw: string) => {
-    const trimmed = raw.trim();
-    if (/^\d{4}\.\d{4,5}(?:v\d+)?$/i.test(trimmed)) {
-      return `https://arxiv.org/abs/${trimmed}`;
+  const parsedArxiv = useMemo(() => extractArxivSpecs(arxivInput), [arxivInput]);
+
+  const appendPdfFiles = (files: File[]) => {
+    const pdfs = files.filter(
+      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf')
+    );
+    if (pdfs.length === 0) {
+      setError('请选择或拖入 .pdf 格式文件。');
+      return;
     }
-    return trimmed;
+    const oversized = pdfs.filter((f) => f.size > 8 * 1024 * 1024);
+    const valid = pdfs.filter((f) => f.size <= 8 * 1024 * 1024).slice(0, 20);
+    if (oversized.length > 0) {
+      setError(
+        `${oversized.map((f) => f.name).join('、')} 超过 8MB 上限已跳过；大论文建议直接粘 arXiv 编号走 ar5iv 流体解析。`
+      );
+    } else {
+      setError(null);
+    }
+
+    valid.forEach((file) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') return;
+        const base64Data = reader.result;
+        setPdfQueue((prev) => {
+          if (prev.length >= 20 || prev.some((p) => p.fileName === file.name && p.status !== 'error')) {
+            return prev;
+          }
+          return [
+            ...prev,
+            {
+              id: `pdf-q-${nextIdRef.current++}`,
+              fileName: file.name,
+              sizeKB: Math.max(1, Math.round(file.size / 1024)),
+              base64Data,
+              status: 'pending',
+            },
+          ];
+        });
+      };
+      reader.readAsDataURL(file);
+    });
   };
+
+  // Web 端拖拽上传（NotebookLM 风格拖拽区）
+  useEffect(() => {
+    if (Platform.OS !== 'web' || mode !== 'pdf') return;
+    const node = dropZoneRef.current as unknown as HTMLElement | null;
+    if (!node || typeof node.addEventListener !== 'function') return;
+
+    const onDragOver = (e: DragEvent) => {
+      e.preventDefault();
+      setDragOver(true);
+    };
+    const onDragLeave = (e: DragEvent) => {
+      e.preventDefault();
+      setDragOver(false);
+    };
+    const onDrop = (e: DragEvent) => {
+      e.preventDefault();
+      setDragOver(false);
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length > 0) appendPdfFiles(files);
+    };
+    node.addEventListener('dragover', onDragOver);
+    node.addEventListener('dragleave', onDragLeave);
+    node.addEventListener('drop', onDrop);
+    return () => {
+      node.removeEventListener('dragover', onDragOver);
+      node.removeEventListener('dragleave', onDragLeave);
+      node.removeEventListener('drop', onDrop);
+    };
+  }, [mode]);
 
   const handlePickWebPdf = () => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') {
-      setError('Android 真机端暂建议优先粘贴 arXiv 编号/链接；PC 端可直接点此选择本地 .pdf 文件上传解析。');
+      setError('Android 真机端建议批量粘贴 arXiv 编号/链接；PC 端支持多选或直接拖入多份 .pdf 文件。');
       return;
     }
     triggerTapHaptic();
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.pdf,application/pdf';
+    input.multiple = true;
     input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      if (file.size > 8 * 1024 * 1024) {
-        setError('单个 PDF 建议小于 8MB；大论文可直接填 arXiv 编号走 ar5iv HTML 流体化解析。');
-        return;
-      }
-      setError(null);
-      setPdfFileName(file.name);
-      if (!pdfCustomTitle) {
-        setPdfCustomTitle(file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '));
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setPdfBase64(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+      const files = Array.from(input.files ?? []);
+      if (files.length > 0) appendPdfFiles(files);
     };
     input.click();
   };
 
-  const handleImportArxiv = async () => {
-    const url = normalizeArxivUrl(arxivInput);
-    if (!url) return;
+  const handleImportArxivBatch = async () => {
+    if (parsedArxiv.length === 0) return;
     triggerTapHaptic();
     setError(null);
-    setCreatedDoc(null);
+    setCreatedDocs([]);
+    setErrorList([]);
     setLoading(true);
 
     if (!ingestServerOnline) {
-      setTimeout(() => {
-        const doc = createDocFromUrl(url);
-        const adjusted: KnowledgeDocument = {
-          ...doc,
-          collectionId: selectedColId || doc.collectionId,
-          topic: collections.find((c) => c.id === selectedColId)?.name ?? doc.topic,
-        };
-        addDocument(adjusted);
-        setCreatedDoc(adjusted);
-        setLoading(false);
-        recordIngestLog({
-          kind: 'pdf',
-          title: adjusted.title,
-          target: url,
-          status: 'success',
-          detail: '离线演示模式生成双语论文阅读版',
-          docId: adjusted.id,
-        });
-        triggerSuccessHaptic();
-      }, 500);
+      setError(
+        '本地引擎未连接：请先运行 npm run ingest-server，或在「来源 → 引擎与日志」检查引擎地址后再批量导入。'
+      );
+      setLoading(false);
       return;
     }
 
     try {
       const res = await ingestUrlsViaServer({
-        urls: [url],
+        urls: parsedArxiv.map((s) => s.url),
         collectionId: selectedColId || undefined,
         serverUrl: ingestServerUrl,
       });
-      const doc = res.documents[0];
-      if (!doc) throw new Error(res.errors[0]?.message || '未能获取 arXiv 论文');
-      addDocument(doc);
-      setCreatedDoc(doc);
-      recordIngestLog({
-        kind: 'pdf',
-        title: doc.title,
-        target: url,
-        status: 'success',
-        detail: `已从 arXiv / ar5iv 重排 ${doc.blocks.length} 个原生块`,
-        docId: doc.id,
-      });
-      triggerSuccessHaptic();
+      if (res.documents.length > 0) {
+        addDocuments(res.documents);
+        setCreatedDocs(res.documents);
+        res.documents.forEach((doc) => {
+          recordIngestLog({
+            kind: 'pdf',
+            title: doc.title,
+            target: doc.originalUrl,
+            status: 'success',
+            detail: `arXiv / ar5iv 重排 ${doc.blocks.length} 个原生块`,
+            docId: doc.id,
+          });
+        });
+        triggerSuccessHaptic();
+      }
+      if (res.errors.length > 0) {
+        setErrorList(res.errors);
+      }
+      if (res.documents.length === 0 && res.errors.length > 0) {
+        setError(res.errors[0].message);
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'arXiv 导入失败';
+      const msg = err instanceof Error ? err.message : 'arXiv 批量导入失败';
       setError(msg);
       recordIngestLog({
         kind: 'pdf',
-        title: url,
-        target: url,
+        title: `arXiv 批量导入（${parsedArxiv.length} 篇）`,
+        target: parsedArxiv.map((s) => s.id).join(', '),
         status: 'error',
         detail: msg,
       });
@@ -159,92 +237,74 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
     }
   };
 
-  const handleImportLocalPdf = async () => {
-    if (!pdfFileName) return;
+  const handleImportPdfBatch = async () => {
+    const targets = pdfQueue.filter((q) => q.status === 'pending' || q.status === 'error');
+    if (targets.length === 0) return;
     triggerTapHaptic();
     setError(null);
-    setCreatedDoc(null);
     setLoading(true);
 
-    const topic = collections.find((c) => c.id === selectedColId)?.name || 'RL & Reward';
-
     if (!ingestServerOnline) {
-      const id = `local-pdf-${Date.now()}`;
-      const doc: KnowledgeDocument = {
-        id,
-        collectionId: selectedColId || 'col-rl-reward',
-        title: pdfCustomTitle.trim() || pdfFileName.replace(/\.pdf$/i, ''),
-        subtitle: `本地 PDF「${pdfFileName}」已预建卡片（开启 npm run ingest-server 后将自动抽取正文文本层）。`,
-        source: 'arxiv',
-        sourceAccountLabel: `PDF 导入 · ${topic}`,
-        originalUrl: `file://local/${encodeURIComponent(pdfFileName)}`,
-        author: '本地 PDF',
-        authorHandle: pdfFileName,
-        savedAt: '刚刚导入',
-        readingMinutes: 5,
-        topic,
-        tags: [topic, 'PDF'],
-        mediaType: 'paper',
-        coverFigureKey: 'arxiv_test_time',
-        tldr: ['本地抓取引擎未启动，当前生成预览文档；启动后端后重新导入将完整提取正文段落。'],
-        hasBilingual: false,
-        progress: 0,
-        status: 'unread',
-        isTodayPick: true,
-        blocks: [
-          {
-            id: `${id}-tip`,
-            type: 'callout',
-            title: `本地文件：${pdfFileName}`,
-            items: [
-              '运行 npm run ingest-server 后再导入此 PDF，服务端会自动解压 PDF 文本流并按自然段流体化重排。',
-            ],
-          },
-        ],
-      };
-      addDocument(doc);
-      setCreatedDoc(doc);
+      setError('本地引擎未连接：PDF 正文抽取由本地引擎完成，请先运行 npm run ingest-server 后重试。');
       setLoading(false);
-      triggerSuccessHaptic();
       return;
     }
 
-    try {
-      const doc = await ingestPdfViaServer({
-        fileName: pdfFileName,
-        base64Data: pdfBase64,
-        title: pdfCustomTitle.trim() || undefined,
-        collectionId: selectedColId || undefined,
-        serverUrl: ingestServerUrl,
-      });
-      addDocument(doc);
-      setCreatedDoc(doc);
-      recordIngestLog({
-        kind: 'pdf',
-        title: doc.title,
-        target: pdfFileName,
-        status: 'success',
-        detail: `PDF 文本流解析完成 · ${doc.blocks.length} 个原生块`,
-        docId: doc.id,
-      });
-      triggerSuccessHaptic();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'PDF 解析失败';
-      setError(msg);
-      recordIngestLog({
-        kind: 'pdf',
-        title: pdfFileName,
-        target: pdfFileName,
-        status: 'error',
-        detail: msg,
-      });
-    } finally {
-      setLoading(false);
-    }
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < targets.length) {
+        const item = targets[cursor++];
+        setPdfQueue((prev) =>
+          prev.map((q) => (q.id === item.id ? { ...q, status: 'uploading', error: undefined } : q))
+        );
+        try {
+          const doc = await ingestPdfViaServer({
+            fileName: item.fileName,
+            base64Data: item.base64Data,
+            title: item.fileName.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' '),
+            collectionId: selectedColId || undefined,
+            serverUrl: ingestServerUrl,
+          });
+          addDocument(doc);
+          recordIngestLog({
+            kind: 'pdf',
+            title: doc.title,
+            target: item.fileName,
+            status: 'success',
+            detail: `PDF 文本流解析 · ${doc.blocks.length} 个原生块`,
+            docId: doc.id,
+          });
+          setPdfQueue((prev) =>
+            prev.map((q) => (q.id === item.id ? { ...q, status: 'done', doc } : q))
+          );
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'PDF 解析失败';
+          recordIngestLog({
+            kind: 'pdf',
+            title: item.fileName,
+            target: item.fileName,
+            status: 'error',
+            detail: msg,
+          });
+          setPdfQueue((prev) =>
+            prev.map((q) => (q.id === item.id ? { ...q, status: 'error', error: msg } : q))
+          );
+        }
+      }
+    };
+
+    await Promise.all([worker(), worker()]);
+    triggerSuccessHaptic();
+    setLoading(false);
   };
 
+  const pendingPdfCount = pdfQueue.filter(
+    (q) => q.status === 'pending' || q.status === 'error'
+  ).length;
+  const donePdfCount = pdfQueue.filter((q) => q.status === 'done').length;
+
   return (
-    <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 500 }}>
+    <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 540 }}>
       <View style={styles.wrap}>
         <View style={styles.headRow}>
           <View style={[styles.iconBox, { backgroundColor: theme.accentSoft }]}>
@@ -252,10 +312,10 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
           </View>
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: theme.text, fontFamily: FONTS.serif }]}>
-              PDF &amp; arXiv 论文导入
+              论文批量工作台（PDF &amp; arXiv）
             </Text>
             <Text style={[styles.sub, { color: theme.textMuted }]}>
-              摆脱手机双栏 PDF 缩放，自动流体化重排为单栏暖纸 / 中英对照精读版
+              像 NotebookLM 一样批量拖入 PDF 或粘贴多个 arXiv 编号，统一重排为暖纸精读
             </Text>
           </View>
         </View>
@@ -263,8 +323,8 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
         {/* 模式二选一 */}
         <View style={[styles.segWrap, { backgroundColor: theme.surfaceMuted }]}>
           {[
-            { key: 'arxiv' as const, label: 'arXiv 编号 / 链接（流体最佳）' },
-            { key: 'pdf' as const, label: '上传本地 .pdf 文件' },
+            { key: 'arxiv' as const, label: '批量 arXiv 编号 / 链接' },
+            { key: 'pdf' as const, label: '批量拖入本地 PDF' },
           ].map((m) => {
             const active = mode === m.key;
             return (
@@ -274,7 +334,6 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
                   triggerTapHaptic();
                   setMode(m.key);
                   setError(null);
-                  setCreatedDoc(null);
                 }}
                 style={[styles.segBtn, active && { backgroundColor: theme.surface }]}
               >
@@ -292,12 +351,32 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
           })}
         </View>
 
-        {/* 目标专辑 */}
+        {/* 目标专辑（默认自动归类） */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ gap: 6 }}
         >
+          <Pressable
+            onPress={() => setSelectedColId('')}
+            style={[
+              styles.chip,
+              {
+                backgroundColor: !selectedColId ? theme.accent : theme.surfaceMuted,
+                borderColor: !selectedColId ? theme.accent : theme.border,
+              },
+            ]}
+          >
+            <Text
+              style={{
+                fontSize: 12,
+                fontWeight: !selectedColId ? '600' : '500',
+                color: !selectedColId ? '#FFFFFF' : theme.textSecondary,
+              }}
+            >
+              自动按内容归类
+            </Text>
+          </Pressable>
           {collections
             .filter((c) => c.group === 'study')
             .map((c) => {
@@ -333,10 +412,14 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
             <TextInput
               value={arxivInput}
               onChangeText={setArxivInput}
-              placeholder="输入 arXiv 编号或链接，如：2505.05470 或 https://arxiv.org/abs/2505.05470"
+              multiline
+              numberOfLines={4}
+              placeholder={
+                '粘贴多个 arXiv 编号或链接（每行一条或整段文献列表，最多 20 篇），例如：\n2505.05470\nhttps://arxiv.org/abs/2408.03314\narXiv:2501.12948'
+              }
               placeholderTextColor={theme.textMuted}
               style={[
-                styles.input,
+                styles.multiInput,
                 {
                   backgroundColor: theme.bg,
                   borderColor: theme.border,
@@ -345,33 +428,58 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
                 },
               ]}
             />
+
             <View style={styles.sampleRow}>
-              {[
-                { label: 'Flow-GRPO (2505.05470)', val: '2505.05470' },
-                { label: 'Test-Time Compute (2408.03314)', val: '2408.03314' },
-              ].map((s) => (
-                <Pressable
-                  key={s.val}
-                  onPress={() => setArxivInput(s.val)}
-                  style={[
-                    styles.chip,
-                    { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
-                  ]}
-                >
-                  <Text style={{ fontSize: 11.5, color: theme.textSecondary }}>
-                    {s.label}
-                  </Text>
-                </Pressable>
-              ))}
+              <Pressable
+                onPress={() =>
+                  setArxivInput('2505.05470\n2408.03314\n2501.12948')
+                }
+                style={[
+                  styles.chip,
+                  { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
+                ]}
+              >
+                <Text style={{ fontSize: 11.5, color: theme.textSecondary }}>
+                  填充 3 篇示例论文（Flow-GRPO / Test-Time / R1）
+                </Text>
+              </Pressable>
             </View>
+
+            {parsedArxiv.length > 0 && (
+              <View style={styles.parsedRow}>
+                <Text style={{ fontSize: 11.5, color: theme.textMuted }}>
+                  已识别 {parsedArxiv.length} 篇：
+                </Text>
+                {parsedArxiv.map((s) => (
+                  <View
+                    key={s.id}
+                    style={[
+                      styles.idBadge,
+                      { backgroundColor: theme.accentSoft, borderColor: theme.accent },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        fontFamily: FONTS.mono,
+                        color: theme.accentText,
+                      }}
+                    >
+                      {s.id}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
             <Pressable
-              disabled={loading || !arxivInput.trim()}
-              onPress={handleImportArxiv}
+              disabled={loading || parsedArxiv.length === 0}
+              onPress={handleImportArxivBatch}
               style={[
                 styles.submitBtn,
                 {
                   backgroundColor:
-                    arxivInput.trim() && !loading ? theme.accent : theme.surfaceMuted,
+                    parsedArxiv.length > 0 && !loading ? theme.accent : theme.surfaceMuted,
                 },
               ]}
             >
@@ -380,77 +488,158 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
               ) : (
                 <Sparkles
                   size={15}
-                  color={arxivInput.trim() ? '#FFFFFF' : theme.textMuted}
+                  color={parsedArxiv.length > 0 ? '#FFFFFF' : theme.textMuted}
                 />
               )}
               <Text
                 style={{
                   fontSize: 14,
                   fontWeight: '600',
-                  color: arxivInput.trim() ? '#FFFFFF' : theme.textMuted,
+                  color: parsedArxiv.length > 0 ? '#FFFFFF' : theme.textMuted,
                 }}
               >
-                {loading ? '正在拉取 arXiv 与 ar5iv 结构...' : '解析并流体化导入'}
+                {loading
+                  ? `正在并发抓取 ${parsedArxiv.length} 篇论文…`
+                  : parsedArxiv.length > 0
+                  ? `批量导入 ${parsedArxiv.length} 篇 arXiv 论文`
+                  : '请输入至少一个 arXiv 编号或链接'}
               </Text>
             </Pressable>
           </View>
         ) : (
           <View style={{ gap: 10 }}>
-            <Pressable
-              onPress={handlePickWebPdf}
+            <View
+              ref={dropZoneRef}
               style={[
                 styles.dropZone,
-                { backgroundColor: theme.bg, borderColor: theme.accent },
-              ]}
-            >
-              <FileUp size={22} color={theme.accent} />
-              <Text style={{ fontSize: 13.5, fontWeight: '600', color: theme.text }}>
-                {pdfFileName ? `已选择：${pdfFileName}` : '点击选择本地 .pdf 文件（≤ 8MB）'}
-              </Text>
-              <Text style={{ fontSize: 11.5, color: theme.textMuted, textAlign: 'center' }}>
-                本地 Node 引擎自动解压文本流重构为暖纸段落，绝不上传至第三方服务器
-              </Text>
-            </Pressable>
-
-            <TextInput
-              value={pdfCustomTitle}
-              onChangeText={setPdfCustomTitle}
-              placeholder="文章标题（可选，默认取文件名）"
-              placeholderTextColor={theme.textMuted}
-              style={[
-                styles.input,
                 {
-                  backgroundColor: theme.bg,
-                  borderColor: theme.border,
-                  color: theme.text,
+                  backgroundColor: dragOver ? theme.accentSoft : theme.bg,
+                  borderColor: theme.accent,
                 },
               ]}
-            />
+            >
+              <Pressable onPress={handlePickWebPdf} style={styles.dropInner}>
+                <FileUp size={24} color={theme.accent} />
+                <Text style={{ fontSize: 13.5, fontWeight: '600', color: theme.text }}>
+                  {dragOver
+                    ? '松手即可加入批量解析队列'
+                    : '拖拽多份 .pdf 到此处，或点击多选上传（单批最多 20 篇）'}
+                </Text>
+                <Text style={{ fontSize: 11.5, color: theme.textMuted, textAlign: 'center' }}>
+                  单文件 ≤ 8MB · 本地引擎解压文本流重构为暖纸段落，不上传任何第三方
+                </Text>
+              </Pressable>
+            </View>
+
+            {pdfQueue.length > 0 && (
+              <View
+                style={[
+                  styles.queueCard,
+                  { backgroundColor: theme.bg, borderColor: theme.border },
+                ]}
+              >
+                <View style={styles.queueHead}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text }}>
+                    待解析队列（已完成 {donePdfCount} / {pdfQueue.length}）
+                  </Text>
+                  {!loading && (
+                    <Pressable onPress={() => setPdfQueue([])} hitSlop={8}>
+                      <Text style={{ fontSize: 11.5, color: theme.textMuted }}>清空</Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                {pdfQueue.map((item) => (
+                  <View
+                    key={item.id}
+                    style={[styles.queueRow, { borderTopColor: theme.borderSubtle }]}
+                  >
+                    <FileText size={14} color={theme.textSecondary} />
+                    <View style={{ flex: 1 }}>
+                      <Text
+                        style={{ fontSize: 12.5, fontWeight: '500', color: theme.text }}
+                        numberOfLines={1}
+                      >
+                        {item.fileName}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: item.error ? theme.accentText : theme.textMuted }}>
+                        {item.status === 'done'
+                          ? `已入库「${item.doc?.topic}」`
+                          : item.status === 'uploading'
+                          ? '正在解析排版…'
+                          : item.status === 'error'
+                          ? item.error
+                          : `${item.sizeKB} KB · 待导入`}
+                      </Text>
+                    </View>
+                    {item.status === 'uploading' ? (
+                      <ActivityIndicator size="small" color={theme.accent} />
+                    ) : item.status === 'done' && item.doc ? (
+                      <Pressable
+                        onPress={() => {
+                          onClose();
+                          router.push({ pathname: '/read/[id]', params: { id: item.doc!.id } });
+                        }}
+                        style={styles.readNowBtn}
+                      >
+                        <CheckCircle2 size={14} color={theme.success} />
+                        <Text style={{ fontSize: 11.5, fontWeight: '600', color: theme.success }}>
+                          阅读
+                        </Text>
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        disabled={loading}
+                        onPress={() =>
+                          setPdfQueue((prev) => prev.filter((q) => q.id !== item.id))
+                        }
+                        hitSlop={6}
+                      >
+                        {item.status === 'error' ? (
+                          <Trash2 size={14} color={theme.accent} />
+                        ) : (
+                          <X size={14} color={theme.textMuted} />
+                        )}
+                      </Pressable>
+                    )}
+                  </View>
+                ))}
+              </View>
+            )}
 
             <Pressable
-              disabled={loading || !pdfFileName}
-              onPress={handleImportLocalPdf}
+              disabled={loading || pendingPdfCount === 0}
+              onPress={handleImportPdfBatch}
               style={[
                 styles.submitBtn,
                 {
                   backgroundColor:
-                    pdfFileName && !loading ? theme.accent : theme.surfaceMuted,
+                    pendingPdfCount > 0 && !loading ? theme.accent : theme.surfaceMuted,
                 },
               ]}
             >
               {loading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Sparkles size={15} color={pdfFileName ? '#FFFFFF' : theme.textMuted} />
+                <Sparkles
+                  size={15}
+                  color={pendingPdfCount > 0 ? '#FFFFFF' : theme.textMuted}
+                />
               )}
               <Text
                 style={{
                   fontSize: 14,
                   fontWeight: '600',
-                  color: pdfFileName ? '#FFFFFF' : theme.textMuted,
+                  color: pendingPdfCount > 0 ? '#FFFFFF' : theme.textMuted,
                 }}
               >
-                {loading ? '正在提取 PDF 正文并重排...' : '提取 PDF 正文入库'}
+                {loading
+                  ? '正在批量抽取 PDF 正文并重排…'
+                  : pendingPdfCount > 0
+                  ? `批量解析并导入 ${pendingPdfCount} 篇 PDF`
+                  : pdfQueue.length > 0
+                  ? '队列已全部导入完成'
+                  : '请先选择或拖入 PDF 文件'}
               </Text>
             </Pressable>
           </View>
@@ -470,35 +659,65 @@ export const PdfArxivSheet: React.FC<PdfArxivSheetProps> = ({ onClose }) => {
           </View>
         )}
 
-        {createdDoc && (
-          <Pressable
-            onPress={() => {
-              onClose();
-              router.push({ pathname: '/read/[id]', params: { id: createdDoc.id } });
-            }}
+        {createdDocs.length > 0 && (
+          <View style={{ gap: 7 }}>
+            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.success }}>
+              已成功导入 {createdDocs.length} 篇论文（点击直接阅读）：
+            </Text>
+            {createdDocs.map((doc) => (
+              <Pressable
+                key={doc.id}
+                onPress={() => {
+                  onClose();
+                  router.push({ pathname: '/read/[id]', params: { id: doc.id } });
+                }}
+                style={[
+                  styles.resultCard,
+                  { backgroundColor: theme.bg, borderColor: theme.success },
+                ]}
+              >
+                <CheckCircle2 size={15} color={theme.success} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: '700',
+                      color: theme.text,
+                      fontFamily: FONTS.serif,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {doc.title}
+                  </Text>
+                  <Text style={{ fontSize: 11, color: theme.textMuted, marginTop: 2 }}>
+                    归入「{doc.topic}」· {doc.blocks.length} 个排版块
+                  </Text>
+                </View>
+                <ArrowRight size={15} color={theme.accent} />
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {errorList.length > 0 && (
+          <View
             style={[
-              styles.resultCard,
-              { backgroundColor: theme.bg, borderColor: theme.success },
+              styles.errorBox,
+              { backgroundColor: theme.surfaceMuted, borderColor: theme.border },
             ]}
           >
-            <CheckCircle2 size={16} color={theme.success} />
-            <View style={{ flex: 1 }}>
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontWeight: '700',
-                  color: theme.text,
-                  fontFamily: FONTS.serif,
-                }}
-              >
-                {createdDoc.title}
+            <AlertCircle size={14} color={theme.accent} style={{ marginTop: 2 }} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.text }}>
+                部分篇目未导入（{errorList.length} 条）：
               </Text>
-              <Text style={{ fontSize: 11.5, color: theme.textMuted, marginTop: 2 }}>
-                已入库「{createdDoc.topic}」· 点击立即沉浸阅读
-              </Text>
+              {errorList.map((e, i) => (
+                <Text key={i} style={{ fontSize: 11.5, color: theme.textSecondary }}>
+                  • {e.url}：{e.message}
+                </Text>
+              ))}
             </View>
-            <ArrowRight size={15} color={theme.accent} />
-          </Pressable>
+          </View>
         )}
       </View>
     </ScrollView>
@@ -549,25 +768,66 @@ const styles = StyleSheet.create({
     paddingHorizontal: 11,
     paddingVertical: 5.5,
   },
-  input: {
+  multiInput: {
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 12.5,
+    minHeight: 96,
+    textAlignVertical: 'top',
   },
   sampleRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 7,
   },
+  parsedRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 5,
+  },
+  idBadge: {
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
   dropZone: {
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderRadius: 14,
+  },
+  dropInner: {
     padding: 20,
     alignItems: 'center',
     gap: 6,
+  },
+  queueCard: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  queueHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  queueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderTopWidth: 1,
+  },
+  readNowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   submitBtn: {
     flexDirection: 'row',
@@ -590,6 +850,6 @@ const styles = StyleSheet.create({
     gap: 10,
     borderWidth: 1,
     borderRadius: 12,
-    padding: 12,
+    padding: 11,
   },
 });

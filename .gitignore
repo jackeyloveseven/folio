@@ -43,3 +43,13 @@ yarn-error.*
 # local personal ingested articles & temp test files
 server/data/*.json
 server/_smoke_test.mjs
+
+# local image proxy cache
+server/data/image-cache/
+
+# local backups & archived temp test artifacts
+backups/
+.tmp-test/
+
+# exported static knowledge pages
+exports/

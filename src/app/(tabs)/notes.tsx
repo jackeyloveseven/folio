@@ -23,7 +23,7 @@ import { FONTS, SOURCE_META } from '@/theme/tokens';
 
 type NoteFilter = 'all' | 'note' | 'ai';
 
-const NOTE_TABS: Array<{ id: NoteFilter; label: string }> = [
+const NOTE_TABS: { id: NoteFilter; label: string }[] = [
   { id: 'all', label: '全部沉淀' },
   { id: 'note', label: '个人批注' },
   { id: 'ai', label: 'Claude 伴读' },

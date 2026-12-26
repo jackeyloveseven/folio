@@ -61,7 +61,7 @@ export const IngestModal: React.FC = () => {
       title: '网页链接批量导入',
       desc: '粘贴多条微信 / X / 小红书 / 博客链接，自动识别平台并批量洗版入库',
       icon: Link2,
-      badge: ingestServerOnline ? '真抓取已就绪' : '支持离线演示',
+      badge: ingestServerOnline ? '真抓取已就绪' : '需本地引擎',
     },
     {
       key: 'pdf_arxiv' as const,
@@ -100,6 +100,7 @@ export const IngestModal: React.FC = () => {
     if (captureMode === 'platform_connect') {
       return (
         <PlatformConnectSheet
+          key={activePlatformId}
           platformId={activePlatformId}
           onDone={handleClose}
         />

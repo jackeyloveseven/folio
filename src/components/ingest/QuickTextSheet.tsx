@@ -78,7 +78,7 @@ export const QuickTextSheet: React.FC<QuickTextSheetProps> = ({
           subtitle: lines[0]?.slice(0, 110) || '已洗版重构为暖纸专栏正文。',
           source,
           sourceAccountLabel: `快录 · ${topic}`,
-          originalUrl: url.trim() || 'https://folio.local/clip',
+          originalUrl: url.trim() || `https://folio.local/clip/${id}`,
           author: '我的收藏快录',
           authorHandle: SOURCE_META[source].short,
           savedAt: '刚刚导入',

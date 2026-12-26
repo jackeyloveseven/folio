@@ -1,32 +1,41 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   BilingualMode,
   CaptureSheetMode,
   CollectionCategory,
   ConnectedAccount,
+  EngineHealthSnapshot,
   HighlightNote,
   IngestLogEntry,
   KnowledgeDocument,
   KnowledgeSynthesis,
   PlatformAccountId,
   ReaderPreferences,
-  SourcePlatform,
   SourcesOverview,
 } from '@/domain/types';
 import {
   INITIAL_ACCOUNTS,
   INITIAL_NOTES,
   SEED_DOCUMENTS,
-  SYNCABLE_NEW_DOCUMENTS,
 } from '@/data/seedDocuments';
 import { INITIAL_SYNTHESES, USER_COLLECTIONS } from '@/data/collections';
 import {
   checkIngestServer,
   DEFAULT_INGEST_SERVER,
   DEFAULT_SOURCES_OVERVIEW,
+  deleteDocumentViaServer,
+  fetchAppState,
+  fetchIngestLogs,
   fetchPersistedDocuments,
+  ocrDocumentImagesViaServer,
+  saveAppState,
+  saveIngestLog,
+  syncPlatformViaServer,
+  synthesizeCollectionViaServer,
+  updateDocumentViaServer,
 } from '@/services/ingestClient';
+import type { PersistedAppState, SynthesisVersion } from '@/services/ingestClient';
 import { FontStyleId, ThemeId, ThemePalette, THEMES } from '@/theme/tokens';
 
 const STORAGE_KEY_PREFS = '@folio/prefs_v1';
@@ -46,6 +55,7 @@ interface AppContextValue {
   ingestServerUrl: string;
   ingestServerOnline: boolean | null;
   serverDocCount: number;
+  engineHealth: EngineHealthSnapshot | null;
   sourcesOverview: SourcesOverview;
   ingestLogs: IngestLogEntry[];
   setIngestServerUrl: (url: string) => void;
@@ -63,12 +73,23 @@ interface AppContextValue {
   getDocumentById: (id: string) => KnowledgeDocument | undefined;
   getCollectionById: (id: string) => CollectionCategory | undefined;
   getSynthesisByCollectionId: (id: string) => KnowledgeSynthesis | undefined;
-  resynthesizeCollection: (collectionId: string) => void;
+  resynthesizeCollection: (collectionId: string) => Promise<SynthesisVersion[]>;
   updateProgress: (docId: string, progress: number) => void;
   toggleDigested: (docId: string) => void;
   addDocument: (doc: KnowledgeDocument) => void;
   addDocuments: (docs: KnowledgeDocument[]) => void;
-  syncAccount: (accountId: 'xiaohongshu' | 'x_thread' | 'wechat') => KnowledgeDocument | null;
+  deleteDocument: (docId: string) => Promise<void>;
+  updateDocumentCollection: (docId: string, collectionId: string) => Promise<void>;
+  ocrDocumentImages: (docId: string) => Promise<KnowledgeDocument>;
+  syncAccount: (accountId: PlatformAccountId) => Promise<{
+    online: boolean;
+    added: number;
+    fetched?: number;
+    skipped?: number;
+    serverCount: number;
+    connected: boolean;
+    message?: string;
+  }>;
   toggleHighlight: (params: {
     docId: string;
     blockId: string;
@@ -86,7 +107,6 @@ interface AppContextValue {
   deleteNote: (noteId: string) => void;
   isBlockHighlighted: (docId: string, blockId: string) => boolean;
   getNotesForBlock: (docId: string, blockId: string) => HighlightNote[];
-  createDocFromUrl: (rawUrl: string) => KnowledgeDocument;
 }
 
 const DEFAULT_PREFS: ReaderPreferences = {
@@ -98,15 +118,6 @@ const DEFAULT_PREFS: ReaderPreferences = {
 };
 
 const AppContext = createContext<AppContextValue | null>(null);
-
-function detectSourceFromUrl(rawUrl: string): SourcePlatform {
-  const lower = rawUrl.toLowerCase();
-  if (lower.includes('xiaohongshu') || lower.includes('xhslink')) return 'xiaohongshu';
-  if (lower.includes('x.com') || lower.includes('twitter.com')) return 'x_thread';
-  if (lower.includes('mp.weixin.qq.com') || lower.includes('weixin')) return 'wechat';
-  if (lower.includes('arxiv.org')) return 'arxiv';
-  return 'blog';
-}
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [documents, setDocuments] = useState<KnowledgeDocument[]>(SEED_DOCUMENTS);
@@ -121,36 +132,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ingestServerUrl, setIngestServerUrlState] = useState(DEFAULT_INGEST_SERVER);
   const [ingestServerOnline, setIngestServerOnline] = useState<boolean | null>(null);
   const [serverDocCount, setServerDocCount] = useState(0);
+  const [engineHealth, setEngineHealth] = useState<EngineHealthSnapshot | null>(null);
   const [sourcesOverview, setSourcesOverview] = useState<SourcesOverview>(DEFAULT_SOURCES_OVERVIEW);
   const [ingestLogs, setIngestLogs] = useState<IngestLogEntry[]>([]);
+  // 启动恢复完成前禁止自动回写，避免用初始状态覆盖服务端已保存的笔记/进度。
+  const stateReadyRef = useRef(false);
 
   const ingestOpen = captureMode !== 'closed';
 
-  const openCapture = (
+  const openCapture = useCallback((
     mode: Exclude<CaptureSheetMode, 'closed'>,
     platformId?: PlatformAccountId
   ) => {
     if (platformId) setActivePlatformId(platformId);
     setCaptureMode(mode);
-  };
+  }, []);
 
-  const recordIngestLog = (entry: Omit<IngestLogEntry, 'id' | 'createdAt'>) => {
+  const recordIngestLog = useCallback((entry: Omit<IngestLogEntry, 'id' | 'createdAt'>) => {
     const now = new Date().toLocaleTimeString('zh-CN', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
     });
-    setIngestLogs((prev) => [
-      {
-        ...entry,
-        id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        createdAt: now,
-      },
-      ...prev.slice(0, 29),
-    ]);
-  };
+    const log: IngestLogEntry = {
+      ...entry,
+      id: `log-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      createdAt: now,
+    };
+    setIngestLogs((prev) => [log, ...prev.slice(0, 29)]);
+    // 落盘失败不影响本地日志展示（引擎离线时静默降级）。
+    saveIngestLog(log, ingestServerUrl).catch(() => {});
+  }, [ingestServerUrl]);
 
-  const mergePersistedDocs = (persisted: KnowledgeDocument[]) => {
+  const mergePersistedDocs = useCallback((persisted: KnowledgeDocument[]) => {
     if (persisted.length === 0) return;
     setDocuments((prev) => {
       const existingIds = new Set(prev.map((d) => d.id));
@@ -162,26 +176,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return fresh.length > 0 ? [...fresh, ...prev] : prev;
     });
-  };
+  }, []);
 
-  const setIngestServerUrl = (url: string) => {
+  const setIngestServerUrl = useCallback((url: string) => {
     const cleaned = url.trim().replace(/\/+$/, '') || DEFAULT_INGEST_SERVER;
     setIngestServerUrlState(cleaned);
     AsyncStorage.setItem(STORAGE_KEY_SERVER, cleaned).catch(() => {});
-  };
+  }, []);
 
-  const refreshPersistedDocs = async (overrideUrl?: string) => {
+  const refreshPersistedDocs = useCallback(async (overrideUrl?: string) => {
     const target = overrideUrl || ingestServerUrl;
     const persisted = await fetchPersistedDocuments(target);
     mergePersistedDocs(persisted);
     return persisted.length;
-  };
+  }, [ingestServerUrl, mergePersistedDocs]);
 
-  const refreshEngineStatus = async (overrideUrl?: string) => {
+  const refreshEngineStatus = useCallback(async (overrideUrl?: string) => {
     const target = overrideUrl || ingestServerUrl;
     const health = await checkIngestServer(target);
     setIngestServerOnline(health.online);
     setServerDocCount(health.count);
+    if (health.health) setEngineHealth(health.health);
     if (health.sources) {
       setSourcesOverview(health.sources);
     }
@@ -189,7 +204,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await refreshPersistedDocs(target);
     }
     return health.online;
-  };
+  }, [ingestServerUrl, refreshPersistedDocs]);
+
+  const restoreAppState = useCallback(async (serverUrl: string) => {
+    const state = await fetchAppState(serverUrl);
+    if (state.initialized) {
+      setNotes(state.notes);
+      setDocuments((prev) =>
+        prev.map((d) => {
+          const saved = state.progress[d.id];
+          return saved ? { ...d, progress: saved.progress, status: saved.status } : d;
+        })
+      );
+    }
+    stateReadyRef.current = true;
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -209,10 +238,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!active) return;
         setIngestServerOnline(health.online);
         setServerDocCount(health.count);
+        if (health.health) setEngineHealth(health.health);
         if (health.sources) setSourcesOverview(health.sources);
         if (health.online) {
           const persisted = await fetchPersistedDocuments(resolved);
           if (active && persisted.length > 0) mergePersistedDocs(persisted);
+          const logs = await fetchIngestLogs(resolved);
+          if (active && logs.length > 0) setIngestLogs(logs);
+          await restoreAppState(resolved);
         }
       })
       .catch(() => {
@@ -222,81 +255,82 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       active = false;
     };
-  }, []);
+  }, [mergePersistedDocs, restoreAppState]);
 
-  const updatePrefs = (patch: Partial<ReaderPreferences>) => {
+  // 高亮批注与阅读进度自动落盘：防抖 700ms，恢复完成且引擎在线时才写。
+  useEffect(() => {
+    if (!stateReadyRef.current || ingestServerOnline !== true) return;
+    const timer = setTimeout(() => {
+      const progress: PersistedAppState['progress'] = {};
+      documents.forEach((d) => {
+        if (d.progress > 0 || d.status !== 'unread') {
+          progress[d.id] = { progress: d.progress, status: d.status };
+        }
+      });
+      saveAppState({ notes, progress }, ingestServerUrl).catch(() => {});
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [notes, documents, ingestServerOnline, ingestServerUrl]);
+
+  const updatePrefs = useCallback((patch: Partial<ReaderPreferences>) => {
     setPrefs((prev) => {
       const next = { ...prev, ...patch };
       AsyncStorage.setItem(STORAGE_KEY_PREFS, JSON.stringify(next)).catch(() => {});
       return next;
     });
-  };
+  }, []);
 
   const theme = THEMES[prefs.themeId];
 
-  const getDocumentById = (id: string) => documents.find((d) => d.id === id);
-  const getCollectionById = (id: string) => collections.find((c) => c.id === id);
-  const getSynthesisByCollectionId = (id: string) => syntheses[id];
+  const getDocumentById = useCallback((id: string) => documents.find((d) => d.id === id), [documents]);
+  const getCollectionById = useCallback((id: string) => collections.find((c) => c.id === id), [collections]);
+  const getSynthesisByCollectionId = useCallback((id: string) => syntheses[id], [syntheses]);
 
-  const resynthesizeCollection = (collectionId: string) => {
+  const resynthesizeCollection = useCallback(async (collectionId: string) => {
     const col = collections.find((c) => c.id === collectionId);
-    if (!col) return;
+    if (!col) return [];
     const colDocs = documents.filter((d) => d.collectionId === collectionId);
-    const colNotes = notes.filter((n) =>
-      colDocs.some((d) => d.id === n.docId)
-    );
+    const colNotes = notes.filter((n) => colDocs.some((d) => d.id === n.docId));
     const prev = syntheses[collectionId];
-    const nextMinor = prev
-      ? Number((prev.version.split('.')[1] ?? '0')) + 1
-      : 0;
-    const nextVersion = prev ? `v1.${nextMinor}` : 'v1.0';
 
-    const synthesized: KnowledgeSynthesis = prev
-      ? {
-          ...prev,
-          version: nextVersion,
-          updatedAt: '刚刚 · PC 端 folio-synthesize skill 增量更新',
-          synthesizedDocCount: colDocs.length,
-          pillars: [
-            ...prev.pillars,
-            {
-              id: `p-inc-${Date.now()}`,
-              title: `${prev.pillars.length + 1}. 增量融合洞察（纳入最新 ${colDocs.length} 篇与 ${colNotes.length} 条批注）`,
-              summary: `PC 端模型交叉比对了「${col.name}」下的多来源收藏，将跨平台共识与你的高亮批注并入同一条认知主线。`,
-              keyPoints: [
-                colNotes[0]
-                  ? `吸收了你的个人摘录：「${colNotes[0].excerpt.slice(0, 42)}…」`
-                  : `已完成本板块 ${colDocs.length} 篇全文的交叉去重与概念对齐。`,
-                '已保留每条结论对应的原链接溯源，避免二次总结丢失细节。',
-              ],
-              citedDocIds: colDocs.slice(0, 2).map((d) => d.id),
-            },
-          ],
-        }
-      : {
-          collectionId,
-          version: 'v1.0',
-          updatedAt: '刚刚 · PC 端 folio-synthesize skill 首次提炼',
-          modelLabel: 'Claude Opus · folio-synthesize skill',
-          synthesizedDocCount: colDocs.length,
-          coreMentalModel: `「${col.name}」板块的核心认知框架已基于当前收录与标签自动初始化，随着后续小红书、X 与微信文章持续同步，PC 端 Skill 会按增量持续演化这份知识树。`,
-          pillars: [
-            {
-              id: `p-init-${Date.now()}`,
-              title: `1. ${col.name} 的基础概念脉络`,
-              summary: col.description,
-              keyPoints: col.previewTitles.map((t) => `已纳入主题线索：${t}`),
-              citedDocIds: colDocs.map((d) => d.id),
-            },
-          ],
-          pitfalls: ['单篇碎片收藏容易只记结论不记前提，后续新增文章时将自动对比前提差异。'],
-          openQuestions: [`在「${col.name}」中，哪一篇最值得本周安排 15 分钟精读并沉淀实战笔记？`],
-        };
+    const { synthesis, model, versions } = await synthesizeCollectionViaServer({
+      collectionId,
+      collectionName: col.name,
+      collectionDescription: col.description,
+      previousVersion: prev?.version,
+      documents: colDocs.map((d) => ({
+        id: d.id,
+        title: d.title,
+        subtitle: d.subtitle,
+        tldr: d.tldr,
+      })),
+      notes: colNotes.map((n) => ({ excerpt: n.excerpt, note: n.note })),
+      serverUrl: ingestServerUrl,
+    });
 
-    setSyntheses((curr) => ({ ...curr, [collectionId]: synthesized }));
-  };
+    // 架构图由前端主题色矢量图渲染，服务端只产出文字脉络，故合并沿用旧图。
+    const merged: KnowledgeSynthesis = {
+      ...synthesis,
+      architectureFigureKey: prev?.architectureFigureKey,
+      architectureCaption: prev?.architectureCaption || synthesis.architectureCaption,
+      coreMentalModel: synthesis.coreMentalModel || prev?.coreMentalModel || '',
+      pitfalls: synthesis.pitfalls.length ? synthesis.pitfalls : prev?.pitfalls || [],
+      openQuestions: synthesis.openQuestions.length
+        ? synthesis.openQuestions
+        : prev?.openQuestions || [],
+    };
+    setSyntheses((curr) => ({ ...curr, [collectionId]: merged }));
+    recordIngestLog({
+      kind: 'sync',
+      title: `「${col.name}」${merged.version} 增量提炼`,
+      target: model || 'AI 提炼引擎',
+      status: 'success',
+      detail: `纳入 ${colDocs.length} 篇全文与 ${colNotes.length} 条批注，生成 ${merged.pillars.length} 条演进脉络`,
+    });
+    return versions || [];
+  }, [collections, documents, notes, syntheses, ingestServerUrl, recordIngestLog]);
 
-  const updateProgress = (docId: string, progress: number) => {
+  const updateProgress = useCallback((docId: string, progress: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(progress)));
     setDocuments((prev) =>
       prev.map((doc) => {
@@ -313,9 +347,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ...doc, progress: nextProgress, status: nextStatus };
       })
     );
-  };
+  }, []);
 
-  const toggleDigested = (docId: string) => {
+  const toggleDigested = useCallback((docId: string) => {
     setDocuments((prev) =>
       prev.map((doc) => {
         if (doc.id !== docId) return doc;
@@ -327,9 +361,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       })
     );
-  };
+  }, []);
 
-  const addDocument = (doc: KnowledgeDocument) => {
+  const addDocument = useCallback((doc: KnowledgeDocument) => {
     setDocuments((prev) => {
       const filtered = prev.filter(
         (item) =>
@@ -338,9 +372,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return [doc, ...filtered];
     });
-  };
+  }, []);
 
-  const addDocuments = (docs: KnowledgeDocument[]) => {
+  const addDocuments = useCallback((docs: KnowledgeDocument[]) => {
     if (docs.length === 0) return;
     setDocuments((prev) => {
       const incomingIds = new Set(docs.map((d) => d.id));
@@ -352,141 +386,103 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return [...docs, ...filtered];
     });
-  };
+  }, []);
 
-  const syncAccount = (accountId: 'xiaohongshu' | 'x_thread' | 'wechat') => {
-    const template = SYNCABLE_NEW_DOCUMENTS[accountId];
-    const alreadyExists = documents.some((d) => d.id === template.id);
-    const nextDoc: KnowledgeDocument = alreadyExists
-      ? {
-          ...template,
-          id: `${template.id}-${Date.now()}`,
-          savedAt: '刚刚同步',
-        }
-      : template;
+  const deleteDocument = useCallback(async (docId: string) => {
+    if (docId.startsWith('live-') && ingestServerOnline) {
+      const res = await deleteDocumentViaServer({ docId, serverUrl: ingestServerUrl });
+      setServerDocCount(res.count);
+    }
+    setDocuments((prev) => prev.filter((d) => d.id !== docId));
+    setNotes((prev) => prev.filter((n) => n.docId !== docId));
+  }, [ingestServerOnline, ingestServerUrl]);
 
-    setDocuments((prev) => [nextDoc, ...prev]);
+  const updateDocumentCollection = useCallback(async (docId: string, collectionId: string) => {
+    const colName = collections.find((c) => c.id === collectionId)?.name;
+    if (docId.startsWith('live-') && ingestServerOnline) {
+      const updated = await updateDocumentViaServer({
+        docId,
+        collectionId,
+        serverUrl: ingestServerUrl,
+      });
+      setDocuments((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+      return;
+    }
+    setDocuments((prev) =>
+      prev.map((d) =>
+        d.id === docId
+          ? { ...d, collectionId, topic: colName || d.topic }
+          : d
+      )
+    );
+  }, [collections, ingestServerOnline, ingestServerUrl]);
+
+  const ocrDocumentImages = useCallback(async (docId: string) => {
+    const res = await ocrDocumentImagesViaServer({ docId, serverUrl: ingestServerUrl });
+    setDocuments((prev) => prev.map((d) => (d.id === docId ? res.document : d)));
+    return res.document;
+  }, [ingestServerUrl]);
+
+  // 真实同步：调用 /api/sources/sync 从本人平台收藏/书签/RSS 拉取新内容并合并到本地。
+  const syncAccount = useCallback(async (accountId: PlatformAccountId) => {
+    const health = await checkIngestServer(ingestServerUrl);
+    if (!health.online) {
+      return {
+        online: false,
+        added: 0,
+        serverCount: 0,
+        connected: false,
+        message: '本地引擎未连接，请先运行 npm run ingest-server',
+      };
+    }
+    setIngestServerOnline(true);
+    setServerDocCount(health.count);
+    if (health.health) setEngineHealth(health.health);
+    if (health.sources) setSourcesOverview(health.sources);
+    if (!stateReadyRef.current) await restoreAppState(ingestServerUrl);
+
+    const syncRes = await syncPlatformViaServer({
+      platform: accountId,
+      limit: 10,
+      serverUrl: ingestServerUrl,
+    });
+    if (syncRes.documents.length > 0) {
+      addDocuments(syncRes.documents);
+    }
+    const persisted = await fetchPersistedDocuments(ingestServerUrl);
+    mergePersistedDocs(persisted);
+    setServerDocCount(persisted.length || health.count + syncRes.added);
+
+    const connected = Boolean(health.sources?.[accountId]?.connected);
     setAccounts((prev) =>
       prev.map((acc) =>
         acc.id === accountId
-          ? { ...acc, pendingCount: 0, lastSynced: '刚刚' }
+          ? {
+              ...acc,
+              pendingCount: 0,
+              lastSynced: '刚刚',
+            }
           : acc
       )
     );
-    return nextDoc;
-  };
-
-  const createDocFromUrl = (rawUrl: string): KnowledgeDocument => {
-    const cleaned = rawUrl.trim();
-    const source = detectSourceFromUrl(cleaned);
-    const id = `doc-url-${Date.now()}`;
-
-    if (source === 'xiaohongshu') {
-      return {
-        ...SYNCABLE_NEW_DOCUMENTS.xiaohongshu,
-        id,
-        originalUrl: cleaned || SYNCABLE_NEW_DOCUMENTS.xiaohongshu.originalUrl,
-        savedAt: '刚刚导入',
-      };
-    }
-    if (source === 'x_thread') {
-      return {
-        ...SYNCABLE_NEW_DOCUMENTS.x_thread,
-        id,
-        originalUrl: cleaned || SYNCABLE_NEW_DOCUMENTS.x_thread.originalUrl,
-        savedAt: '刚刚导入',
-      };
-    }
-    if (source === 'wechat') {
-      return {
-        ...SYNCABLE_NEW_DOCUMENTS.wechat,
-        id,
-        originalUrl: cleaned || SYNCABLE_NEW_DOCUMENTS.wechat.originalUrl,
-        savedAt: '刚刚导入',
-      };
-    }
-
-    const isArxiv = source === 'arxiv';
-    let parsedHost = 'web-article';
-    try {
-      parsedHost = new URL(
-        cleaned.startsWith('http') ? cleaned : `https://${cleaned}`
-      ).hostname;
-    } catch {
-      parsedHost = 'web-article';
-    }
     return {
-      id,
-      collectionId: isArxiv ? 'col-rl-reward' : 'col-ideas-tools',
-      title: isArxiv
-        ? 'Reasoning Models & Tool-Augmented Search：论文核心方法速读'
-        : '从零设计优雅的个人 AI 知识工作流：如何让收藏真正被吸收',
-      subtitle: isArxiv
-        ? '已自动拉取 arXiv 原文并完成结构化双语重排，摆脱手机双栏 PDF 缩放困扰。'
-        : '已从原始网页提取完整正文与配图，剔除侧栏广告并重排为暖纸专栏格式。',
-      source,
-      sourceAccountLabel: isArxiv ? '论文阅读清单 · 刚刚导入' : '网页收藏链接 · 刚刚导入',
-      originalUrl: cleaned || 'https://example.com/ai-reading-workflow',
-      author: isArxiv ? 'arXiv Preprint' : '独立技术博客',
-      authorHandle: isArxiv ? 'arXiv.org' : parsedHost,
-      savedAt: '刚刚导入',
-      readingMinutes: 4,
-      topic: isArxiv ? 'RL & Reward' : '小想法新工具',
-      tags: isArxiv ? ['arXiv', '中英对照', '新导入'] : ['知识工作流', '阅读体验', '新导入'],
-      mediaType: isArxiv ? 'paper' : 'essay',
-      coverFigureKey: isArxiv ? 'arxiv_test_time' : 'sync_xhs_mcp',
-      tldr: [
-        '原始链接已完整抓取并转存正文结构，不再受平台登录墙或防盗链影响。',
-        '你可以直接点击任意段落高亮、写批注，或在阅读中唤出 Claude 伴读追问细节。',
-      ],
-      hasBilingual: isArxiv,
-      progress: 0,
-      status: 'unread',
-      isTodayPick: true,
-      blocks: isArxiv
-        ? [
-            {
-              id: `${id}-1`,
-              type: 'bilingual',
-              en: 'Interleaving chain-of-thought reasoning with external retrieval allows compact models to verify intermediate hypotheses before committing to a final answer.',
-              zh: '将思维链推理与外部检索交错执行，使轻量模型能够在给出最终结论前主动验证中间假设，显著减少幻觉。',
-            },
-            {
-              id: `${id}-2`,
-              type: 'figure',
-              figureKey: 'arxiv_test_time',
-              caption: '已自动提取论文图表并适配当前暖纸主题色板',
-            },
-          ]
-        : [
-            {
-              id: `${id}-1`,
-              type: 'figure',
-              figureKey: 'sync_xhs_mcp',
-              caption: '网页主图已本地转存并完成暖纸边框精排',
-            },
-            {
-              id: `${id}-2`,
-              type: 'paragraph',
-              text: '当你把分散在小红书收藏、X 书签与微信里的现成链接汇聚到一个统一的阅读空间，真正的门槛就从“找不找得到”变成了“打不打得开、看不看得下去”。',
-            },
-            {
-              id: `${id}-3`,
-              type: 'quote',
-              text: '最好的知识管理不是把 1000 篇文章塞进文件夹，而是把今天值得读的那 3 篇排得让你忍不住一口气读完。',
-              attribution: '摘自刚刚导入的全文',
-            },
-          ],
+      online: true,
+      added: syncRes.added,
+      fetched: syncRes.fetched,
+      skipped: syncRes.skipped,
+      serverCount: persisted.length || health.count,
+      connected,
+      message: syncRes.message,
     };
-  };
+  }, [ingestServerUrl, restoreAppState, addDocuments, mergePersistedDocs]);
 
-  const isBlockHighlighted = (docId: string, blockId: string) =>
-    notes.some((n) => n.docId === docId && n.blockId === blockId);
+  const isBlockHighlighted = useCallback((docId: string, blockId: string) =>
+    notes.some((n) => n.docId === docId && n.blockId === blockId), [notes]);
 
-  const getNotesForBlock = (docId: string, blockId: string) =>
-    notes.filter((n) => n.docId === docId && n.blockId === blockId);
+  const getNotesForBlock = useCallback((docId: string, blockId: string) =>
+    notes.filter((n) => n.docId === docId && n.blockId === blockId), [notes]);
 
-  const toggleHighlight: AppContextValue['toggleHighlight'] = ({
+  const toggleHighlight: AppContextValue['toggleHighlight'] = useCallback(({
     docId,
     blockId,
     excerpt,
@@ -512,9 +508,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       ...prev,
     ]);
-  };
+  }, [notes, documents]);
 
-  const saveAnnotation: AppContextValue['saveAnnotation'] = ({
+  const saveAnnotation: AppContextValue['saveAnnotation'] = useCallback(({
     docId,
     blockId,
     excerpt,
@@ -537,11 +533,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       ...prev,
     ]);
-  };
+  }, [documents]);
 
-  const deleteNote = (noteId: string) => {
+  const deleteNote = useCallback((noteId: string) => {
     setNotes((prev) => prev.filter((n) => n.id !== noteId));
-  };
+  }, []);
+
+  const openIngest = useCallback(() => setCaptureMode('launcher'), []);
+  const closeIngest = useCallback(() => setCaptureMode('closed'), []);
+  const setThemeId = useCallback((themeId: ThemeId) => updatePrefs({ themeId }), [updatePrefs]);
+  const setFontStyle = useCallback((fontStyle: FontStyleId) => updatePrefs({ fontStyle }), [updatePrefs]);
+  const setBilingualMode = useCallback((bilingualMode: BilingualMode) => updatePrefs({ bilingualMode }), [updatePrefs]);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -558,6 +560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ingestServerUrl,
       ingestServerOnline,
       serverDocCount,
+      engineHealth,
       sourcesOverview,
       ingestLogs,
       setIngestServerUrl,
@@ -565,13 +568,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSourcesOverview,
       recordIngestLog,
       refreshPersistedDocs,
-      openIngest: () => setCaptureMode('launcher'),
+      openIngest,
       openCapture,
-      closeIngest: () => setCaptureMode('closed'),
+      closeIngest,
       updatePrefs,
-      setThemeId: (themeId) => updatePrefs({ themeId }),
-      setFontStyle: (fontStyle) => updatePrefs({ fontStyle }),
-      setBilingualMode: (bilingualMode) => updatePrefs({ bilingualMode }),
+      setThemeId,
+      setFontStyle,
+      setBilingualMode,
       getDocumentById,
       getCollectionById,
       getSynthesisByCollectionId,
@@ -580,13 +583,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       toggleDigested,
       addDocument,
       addDocuments,
+      deleteDocument,
+      updateDocumentCollection,
+      ocrDocumentImages,
       syncAccount,
       toggleHighlight,
       saveAnnotation,
       deleteNote,
       isBlockHighlighted,
       getNotesForBlock,
-      createDocFromUrl,
     }),
     [
       documents,
@@ -596,13 +601,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       accounts,
       prefs,
       theme,
+      ingestOpen,
       captureMode,
       activePlatformId,
       ingestServerUrl,
       ingestServerOnline,
       serverDocCount,
+      engineHealth,
       sourcesOverview,
       ingestLogs,
+      setIngestServerUrl,
+      refreshEngineStatus,
+      recordIngestLog,
+      refreshPersistedDocs,
+      openIngest,
+      openCapture,
+      closeIngest,
+      updatePrefs,
+      setThemeId,
+      setFontStyle,
+      setBilingualMode,
+      getDocumentById,
+      getCollectionById,
+      getSynthesisByCollectionId,
+      resynthesizeCollection,
+      updateProgress,
+      toggleDigested,
+      addDocument,
+      addDocuments,
+      deleteDocument,
+      updateDocumentCollection,
+      ocrDocumentImages,
+      syncAccount,
+      toggleHighlight,
+      saveAnnotation,
+      deleteNote,
+      isBlockHighlighted,
+      getNotesForBlock,
     ]
   );
 

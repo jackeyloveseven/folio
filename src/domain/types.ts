@@ -175,7 +175,7 @@ export interface KnowledgeDocument {
   // 为二期视频优化预留
   videoMeta?: {
     durationSeconds: number;
-    chapters?: Array<{ time: string; title: string }>;
+    chapters?: { time: string; title: string }[];
   };
 }
 
@@ -205,6 +205,7 @@ export interface ReaderPreferences {
   fontSize: number; // 15 - 21
   lineHeightScale: number; // 1.65 - 1.95
   bilingualMode: BilingualMode;
+  hideSeedDocs?: boolean;
 }
 
 export type PlatformAccountId = 'xiaohongshu' | 'x_thread' | 'wechat';
@@ -215,7 +216,31 @@ export interface PlatformSourceStatus {
   mode: string;
   accountHint: string;
   hasCredential: boolean;
+  hasRss?: boolean;
+  rssCount?: number;
+  userId?: string;
   updatedAt: string;
+}
+
+export interface EngineHealthSnapshot {
+  ai?: {
+    baseUrl?: string;
+    model?: string;
+    hasKey?: boolean;
+    configured?: boolean;
+    workingModel?: string | null;
+  };
+  reader?: {
+    enabled?: boolean;
+    baseUrl?: string;
+    hasKey?: boolean;
+    lastError?: string | null;
+  };
+  imageCache?: {
+    count: number;
+    bytes: number;
+    limitBytes: number;
+  };
 }
 
 export interface McpBridgeStatus {

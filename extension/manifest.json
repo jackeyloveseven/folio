@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Folio 拾页 · 收藏一键收录",
+  "version": "1.0.0",
+  "description": "在已登录的小红书收藏夹、X Bookmarks 与微信公众号页面，一键把正文与原图收录进本地 Folio 引擎",
+  "permissions": ["storage", "tabs", "activeTab", "scripting"],
+  "host_permissions": ["http://*/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "收录进 Folio 拾页" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.xiaohongshu.com/*",
+        "https://mp.weixin.qq.com/*",
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

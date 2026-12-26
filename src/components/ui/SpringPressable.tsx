@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -25,7 +25,7 @@ export const SpringPressable: React.FC<SpringPressableProps> = ({
   children,
   ...rest
 }) => {
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
 
   const handlePressIn: PressableProps['onPressIn'] = (e) => {
     Animated.spring(scale, {

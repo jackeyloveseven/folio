@@ -4,6 +4,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -12,9 +13,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Check,
   Plus,
-  RefreshCw,
+  Search,
   SlidersHorizontal,
   Sparkles,
+  WifiOff,
   X,
 } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
@@ -28,13 +30,13 @@ import { FONTS, SOURCE_META } from '@/theme/tokens';
 type ViewScope = 'all' | 'unread' | 'digested';
 type SourceFilter = 'all' | SourcePlatform;
 
-const SCOPE_TABS: Array<{ id: ViewScope; label: string }> = [
+const SCOPE_TABS: { id: ViewScope; label: string }[] = [
   { id: 'all', label: '精选' },
   { id: 'unread', label: '待读' },
   { id: 'digested', label: '已消化' },
 ];
 
-const SOURCE_FILTERS: Array<{ id: SourceFilter; label: string; hint: string }> = [
+const SOURCE_FILTERS: { id: SourceFilter; label: string; hint: string }[] = [
   { id: 'all', label: '全部来源', hint: '混合展示所有已清洗专栏' },
   { id: 'xiaohongshu', label: '小红书收藏', hint: '多图画廊 + 去噪图文笔记' },
   { id: 'x_thread', label: 'X / Twitter 书签', hint: '长推连贯时间线与双语' },
@@ -44,7 +46,7 @@ const SOURCE_FILTERS: Array<{ id: SourceFilter; label: string; hint: string }> =
 ];
 
 export default function TodayFeedScreen() {
-  const { documents, accounts, theme, openIngest } = useApp();
+  const { documents, theme, prefs, updatePrefs, ingestServerOnline, openIngest } = useApp();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_BREAKPOINT;
@@ -52,18 +54,36 @@ export default function TodayFeedScreen() {
   const [scope, setScope] = useState<ViewScope>('all');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  const hideSeed = Boolean(prefs.hideSeedDocs);
 
   const filteredDocs = useMemo(() => {
+    const q = query.trim().toLowerCase();
     return documents.filter((d) => {
+      if (hideSeed && !d.id.startsWith('live-')) return false;
       if (sourceFilter !== 'all' && d.source !== sourceFilter) return false;
       if (scope === 'unread' && d.status === 'digested') return false;
       if (scope === 'digested' && d.status !== 'digested') return false;
+      if (q) {
+        const hit =
+          d.title.toLowerCase().includes(q) ||
+          d.subtitle.toLowerCase().includes(q) ||
+          d.author.toLowerCase().includes(q) ||
+          d.topic.toLowerCase().includes(q) ||
+          d.tags.some((t) => t.toLowerCase().includes(q));
+        if (!hit) return false;
+      }
       return true;
     });
-  }, [documents, scope, sourceFilter]);
+  }, [documents, scope, sourceFilter, hideSeed, query]);
 
-  const totalPending = accounts.reduce((sum, a) => sum + a.pendingCount, 0);
-  const digestedCount = documents.filter((d) => d.status === 'digested').length;
+  const liveCount = documents.filter((d) => d.id.startsWith('live-')).length;
+  const visibleBaseDocs = hideSeed
+    ? documents.filter((d) => d.id.startsWith('live-'))
+    : documents;
+  const digestedCount = visibleBaseDocs.filter((d) => d.status === 'digested').length;
   const activeSourceLabel =
     SOURCE_FILTERS.find((s) => s.id === sourceFilter)?.label ?? '全部来源';
 
@@ -92,11 +112,36 @@ export default function TodayFeedScreen() {
                 今日轻读
               </Text>
               <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
-                已聚合 {documents.length} 篇 · 已消化 {digestedCount} 篇
+                已聚合 {visibleBaseDocs.length} 篇{liveCount > 0 ? `（含真实收录 ${liveCount} 篇）` : ''} · 已消化 {digestedCount} 篇
               </Text>
             </View>
 
             <View style={styles.mastheadActions}>
+              <Pressable
+                onPress={() => {
+                  triggerTapHaptic();
+                  if (searchOpen && query) {
+                    setQuery('');
+                  } else {
+                    setSearchOpen((v) => !v);
+                  }
+                }}
+                style={[
+                  styles.iconCircleBtn,
+                  {
+                    backgroundColor: searchOpen ? theme.accentSoft : theme.surface,
+                    borderColor: searchOpen ? theme.accent : theme.border,
+                  },
+                ]}
+                hitSlop={6}
+              >
+                {searchOpen ? (
+                  <X size={16} color={theme.accent} />
+                ) : (
+                  <Search size={16} color={theme.textSecondary} />
+                )}
+              </Pressable>
+
               {/* L2 来源过滤器收束进抽屉图标，不在首屏铺满 6 个沉重胶囊 */}
               <Pressable
                 onPress={() => {
@@ -138,6 +183,31 @@ export default function TodayFeedScreen() {
               )}
             </View>
           </View>
+
+          {/* 按需展开的搜索栏 */}
+          {searchOpen && (
+            <View
+              style={[
+                styles.searchBar,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
+              <Search size={15} color={theme.textMuted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="搜标题、作者、主题或标签…"
+                placeholderTextColor={theme.textMuted}
+                style={[styles.searchInput, { color: theme.text }]}
+                autoFocus
+              />
+              {!!query && (
+                <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                  <X size={15} color={theme.textMuted} />
+                </Pressable>
+              )}
+            </View>
+          )}
 
           {/* X / Substack 风格底部指示线主视角分段（极轻、零框感） */}
           <View style={[styles.scopeBar, { borderBottomColor: theme.borderSubtle }]}>
@@ -192,8 +262,8 @@ export default function TodayFeedScreen() {
             )}
           </View>
 
-          {/* 极轻单行待同步提醒（不占大卡片空间，点击直跳独立「来源体系」页） */}
-          {totalPending > 0 && sourceFilter === 'all' && scope === 'all' && (
+          {/* 本地引擎离线时才展示的极轻单行提醒 */}
+          {ingestServerOnline === false && sourceFilter === 'all' && scope === 'all' && (
             <Pressable
               onPress={() => {
                 triggerTapHaptic();
@@ -207,15 +277,15 @@ export default function TodayFeedScreen() {
                 },
               ]}
             >
-              <RefreshCw size={12.5} color={theme.accent} />
+              <WifiOff size={12.5} color={theme.accent} />
               <Text
                 style={[styles.subtleSyncText, { color: theme.textSecondary }]}
                 numberOfLines={1}
               >
-                来源体系有 {totalPending} 条收藏待重构
+                本地抓取引擎未连接（运行 npm run ingest-server 后可真实抓链接）
               </Text>
               <Text style={[styles.subtleSyncLink, { color: theme.accentText }]}>
-                前往管理 →
+                去检查 →
               </Text>
             </Pressable>
           )}
@@ -286,8 +356,8 @@ export default function TodayFeedScreen() {
               const active = sourceFilter === item.id;
               const count =
                 item.id === 'all'
-                  ? documents.length
-                  : documents.filter((d) => d.source === item.id).length;
+                  ? visibleBaseDocs.length
+                  : visibleBaseDocs.filter((d) => d.source === item.id).length;
               const tint =
                 item.id === 'all' ? theme.accent : SOURCE_META[item.id].tint;
 
@@ -328,6 +398,40 @@ export default function TodayFeedScreen() {
                 </Pressable>
               );
             })}
+
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic();
+                updatePrefs({ hideSeedDocs: !hideSeed });
+              }}
+              style={[
+                styles.filterOptionRow,
+                { borderBottomWidth: 0, marginTop: 4 },
+              ]}
+            >
+              <View style={[styles.filterDot, { backgroundColor: hideSeed ? theme.accent : theme.border }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.filterOptLabel, { color: theme.text, fontWeight: '600' }]}>
+                  仅显示我的真实收录（隐藏内置示范）
+                </Text>
+                <Text style={[styles.filterOptHint, { color: theme.textMuted }]}>
+                  当前已有 {liveCount} 篇真实收录
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.togglePill,
+                  {
+                    backgroundColor: hideSeed ? theme.accentSoft : theme.surfaceMuted,
+                    borderColor: hideSeed ? theme.accent : theme.border,
+                  },
+                ]}
+              >
+                <Text style={{ fontSize: 11.5, fontWeight: '600', color: hideSeed ? theme.accentText : theme.textMuted }}>
+                  {hideSeed ? '已开启' : '已关闭'}
+                </Text>
+              </View>
+            </Pressable>
           </View>
         </View>
       </DraggableSheet>
@@ -529,5 +633,25 @@ const styles = StyleSheet.create({
   filterCount: {
     fontSize: 12.5,
     fontWeight: '600',
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 8.5,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    padding: 0,
+  },
+  togglePill: {
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
 });

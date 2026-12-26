@@ -43,6 +43,7 @@ export default function SourcesScreen() {
     ingestServerOnline,
     serverDocCount,
     ingestServerUrl,
+    engineHealth,
     refreshEngineStatus,
     openCapture,
     ingestLogs,
@@ -56,12 +57,12 @@ export default function SourcesScreen() {
     sourcesOverview.wechat.connected,
   ].filter(Boolean).length;
 
-  const platformRows: Array<{
+  const platformRows: {
     id: PlatformAccountId;
     title: string;
     role: string;
     icon: typeof Bookmark;
-  }> = [
+  }[] = [
     {
       id: 'xiaohongshu',
       title: '小红书收藏夹',
@@ -130,7 +131,7 @@ export default function SourcesScreen() {
               {connectedCount}/3 平台就绪 ·{' '}
               {ingestServerOnline
                 ? `本地引擎在线 (${serverDocCount} 篇)`
-                : '离线演示模式'}
+                : '本地引擎未连接'}
             </Text>
           </View>
           <Pressable
@@ -458,6 +459,87 @@ export default function SourcesScreen() {
                 </Pressable>
               </View>
             </View>
+
+            {/* 运行诊断：AI 伴读、Reader 兜底与图片离线缓存 */}
+            {ingestServerOnline && engineHealth && (
+              <View style={styles.groupSection}>
+                <Text style={[styles.groupLabel, { color: theme.textMuted }]}>
+                  运行态与离线缓存
+                </Text>
+                <View
+                  style={[
+                    styles.groupedCard,
+                    { backgroundColor: theme.surface, borderColor: theme.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.groupedRow,
+                      { borderBottomWidth: 1, borderBottomColor: theme.borderSubtle },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[styles.rowTitle, { color: theme.text }]}>
+                        AI 伴读与知识提炼
+                      </Text>
+                      <Text style={[styles.rowSub, { color: theme.textMuted }]} numberOfLines={1}>
+                        {engineHealth.ai?.workingModel || engineHealth.ai?.model || '默认模型'} ·{' '}
+                        {engineHealth.ai?.baseUrl || 'http://127.0.0.1:3425/v1'}
+                      </Text>
+                    </View>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: engineHealth.ai?.configured ? theme.success : theme.textMuted,
+                      }}
+                    >
+                      {engineHealth.ai?.configured ? '已就绪' : '待配置'}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.groupedRow,
+                      { borderBottomWidth: 1, borderBottomColor: theme.borderSubtle },
+                    ]}
+                  >
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[styles.rowTitle, { color: theme.text }]}>
+                        Reader 兜底通道
+                      </Text>
+                      <Text style={[styles.rowSub, { color: theme.textMuted }]} numberOfLines={1}>
+                        {engineHealth.reader?.lastError
+                          ? `最近故障：${engineHealth.reader.lastError}`
+                          : engineHealth.reader?.baseUrl || 'https://r.jina.ai'}
+                      </Text>
+                    </View>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: engineHealth.reader?.enabled ? theme.success : theme.textMuted,
+                      }}
+                    >
+                      {engineHealth.reader?.enabled ? '已启用' : '已关闭'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.groupedRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={[styles.rowTitle, { color: theme.text }]}>
+                        配图离线缓存
+                      </Text>
+                      <Text style={[styles.rowSub, { color: theme.textMuted }]}>
+                        已缓存 {engineHealth.imageCache?.count ?? 0} 张 ·{' '}
+                        {((engineHealth.imageCache?.bytes ?? 0) / (1024 * 1024)).toFixed(1)} MB /{' '}
+                        {Math.round((engineHealth.imageCache?.limitBytes ?? 209715200) / (1024 * 1024))} MB
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            )}
 
             {/* 最近导入记录 */}
             <View style={styles.groupSection}>

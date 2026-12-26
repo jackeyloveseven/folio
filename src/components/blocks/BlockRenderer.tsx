@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Image,
   Modal,
@@ -78,15 +78,6 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [annotatingBlockId, setAnnotatingBlockId] = useState<string | null>(null);
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
-
-  // 从「高亮与笔记」回跳定位到具体段落时，自动展开该段沉淀批注
-  useEffect(() => {
-    if (focusedBlockId) {
-      setExpandedNotes((prev) =>
-        prev[focusedBlockId] ? prev : { ...prev, [focusedBlockId]: true }
-      );
-    }
-  }, [focusedBlockId]);
   const [noteDraft, setNoteDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [galleryIndex, setGalleryIndex] = useState<Record<string, number>>({});
@@ -123,7 +114,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
     const blockNotes = getNotesForBlock(docId, blockId).filter(
       (n) => n.note || n.aiAnswer
     );
-    const notesOpen = !!expandedNotes[blockId];
+    const notesOpen = !!expandedNotes[blockId] || focusedBlockId === blockId;
     const hasAiNote = blockNotes.some((n) => !!n.aiAnswer);
 
     return (

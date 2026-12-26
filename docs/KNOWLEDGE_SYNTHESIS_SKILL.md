@@ -1,15 +1,20 @@
 # PC 端知识体系提炼 Skill 规范（`folio-synthesize`）
 
+> **落地状态（2026-12）**：Phase 3 已由本地引擎 `POST /api/synthesize` + 板块页「增量提炼」实现 App 内闭环，
+> 每次结果按版本留档 `server/data/syntheses.local.json`，并支持版本历史对比与零依赖静态网页导出（见 `docs/API.md`）。
+> 本文的「问题 → 改法 → 收益 → 新瓶颈」准则与数据契约仍是该接口 prompt / 输出校验的设计依据；
+> 第 3、5 节描述的外部 Claude Code Skill 工作流是可选演进路线，当前 App 不依赖它。
+
 ## 1. 为什么在 PC 端通过 Skill / 模型做这件事？
 
 手机端的核心职责是**无阻力收集 + 沉浸式阅读 + 随手划句批注**；  
-而把一个板块里分散在小红书、X、公众号、论文的 10～70 篇零散内容，提炼成一套**「连续演进、图文咬合、务实少 AI 味」的个人技术知识库页面**，需要长上下文推理、跨文档对比、图表绘制与版本管理——最适合在 **PC 端通过 Claude Code Skill（或定时 CLI 任务）** 执行，生成结构化结果后同步给手机端与 PC 端阅读。
+而把一个板块里分散在小红书、X、公众号、论文的 10～70 篇零散内容，提炼成一套**「连续演进、图文咬合、务实少 AI 味」的个人技术知识库页面**，需要长上下文推理、跨文档对比、图表绘制与版本管理——因此由**模型驱动任务**执行（当前已落地为本地引擎 `/api/synthesize`，可选形态仍为 PC 端 Skill / 定时 CLI），生成结构化结果后同步给手机端与 PC 端阅读。
 
 ---
 
 ## 2. 内容生成硬准则（反 AI 味与图文平衡契约）
 
-未来编写或调用 `folio-synthesize` Skill 时，以下规则必须作为强约束写进 Prompt：
+编写或调用提炼逻辑（含 `/api/synthesize` 的 prompt）时，以下规则必须作为强约束写进 Prompt：
 
 ### A. 务实、去 AI 味写作原则
 - **禁用空洞套话**：严禁出现「赋能、抓手、闭环、颠覆性范式革命、总而言之、值得深思」等模板化 AI 腔。
@@ -93,8 +98,8 @@
 
 ---
 
-## 5. 后续如何落地为真正的 Claude Code Skill
+## 5. 备选：外部 Claude Code Skill 形态（当前 App 内闭环不依赖）
 
-在项目进入 Phase 3 时，只需在 `~/.claude/skills/folio-synthesize/SKILL.md`（或项目内 `.claude/skills/folio-synthesize/SKILL.md`）放置 Skill 说明，绑定以下两个本地脚本即可：
+若后续要把提炼能力也暴露给 PC 终端 Claude Code，只需在 `~/.claude/skills/folio-synthesize/SKILL.md`（或项目内 `.claude/skills/folio-synthesize/SKILL.md`）放置 Skill 说明，绑定以下两个本地脚本即可：
 - `scripts/export-collection-bundle.ts`：导出指定 `collectionId` 的旧版 `synthesis.json` + 新增全文与高亮批注。
 - `scripts/apply-synthesis.ts`：校验模型生成的 JSON 与 SVG，写入数据库并触发同步。

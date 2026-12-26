@@ -22,14 +22,17 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
+  FolderOpen,
   Languages,
   List,
   MoreHorizontal,
   Sparkles,
+  Trash2,
   Type,
 } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
 import { BilingualMode } from '@/domain/types';
+import type { KnowledgeDocument } from '@/domain/types';
 import { BlockRenderer } from '@/components/blocks/BlockRenderer';
 import { TypographySheet } from '@/components/reader/TypographySheet';
 import { AiCompanionPanel } from '@/components/reader/AiCompanionPanel';
@@ -42,6 +45,33 @@ interface TocItem {
   id: string;
   label: string;
   level: number;
+}
+
+// 顶栏/快捷键/Dock 直接打开伴读时，用真实正文段落作上下文，
+// 避免把 heading 型 tldr（常常就是标题）当成摘录交给 AI。
+function getBlockText(b: KnowledgeDocument['blocks'][number]): string {
+  if ('text' in b && typeof b.text === 'string') return b.text;
+  if ('zh' in b && typeof b.zh === 'string') return b.zh;
+  if ('en' in b && typeof b.en === 'string') return b.en;
+  return '';
+}
+
+function getFallbackExcerpt(doc?: KnowledgeDocument): string {
+  if (!doc) return '';
+  const body = doc.blocks.find((b) => {
+    return (
+      (b.type === 'paragraph' ||
+        b.type === 'thread_step' ||
+        b.type === 'bilingual' ||
+        b.type === 'quote') &&
+      getBlockText(b).length >= 30
+    );
+  });
+  const bodyText = body ? getBlockText(body) : '';
+  const tldr = (doc.tldr || []).find(
+    (line) => line && line !== doc.title && line.length >= 24
+  );
+  return bodyText || tldr || doc.subtitle || doc.title;
 }
 
 export default function ReaderScreen() {
@@ -59,12 +89,16 @@ export default function ReaderScreen() {
 
   const {
     documents,
+    collections,
     getDocumentById,
     theme,
     prefs,
     setBilingualMode,
     updateProgress,
     toggleDigested,
+    deleteDocument,
+    updateDocumentCollection,
+    ocrDocumentImages,
     toggleHighlight,
     saveAnnotation,
     isBlockHighlighted,
@@ -79,6 +113,10 @@ export default function ReaderScreen() {
   const [typoOpen, setTypoOpen] = useState(false);
   const [tocOpen, setTocOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [colPickerOpen, setColPickerOpen] = useState(false);
+  const [ocrLoading, setOcrLoading] = useState(false);
+  const [ocrStatus, setOcrStatus] = useState<string | null>(null);
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
   const [aiTarget, setAiTarget] = useState<{
     visible: boolean;
@@ -150,7 +188,7 @@ export default function ReaderScreen() {
         setAiTarget((prev) => ({
           visible: !prev.visible,
           blockId: prev.blockId || doc.blocks[0]?.id || 'doc',
-          excerpt: prev.excerpt || doc.tldr[0] || doc.title,
+          excerpt: prev.excerpt || getFallbackExcerpt(doc),
         }));
       }
     };
@@ -161,7 +199,7 @@ export default function ReaderScreen() {
   // Substack 沉浸阅读：下滑收起顶栏与底部悬浮 Dock，上滑平滑回弹
   const lastScrollY = useRef(0);
   const chromeVisibleRef = useRef(true);
-  const chromeAnim = useRef(new Animated.Value(1)).current;
+  const [chromeAnim] = useState(() => new Animated.Value(1));
 
   const setChromeVisible = (show: boolean) => {
     if (chromeVisibleRef.current === show) return;
@@ -200,7 +238,7 @@ export default function ReaderScreen() {
   const useWideReadingColumn =
     isDesktop && doc.hasBilingual && prefs.bilingualMode === 'split';
 
-  const bilingualOptions: Array<{ id: BilingualMode; label: string }> = isDesktop
+  const bilingualOptions: { id: BilingualMode; label: string }[] = isDesktop
     ? [
         { id: 'bilingual', label: '逐段对照' },
         { id: 'split', label: '左右分栏' },
@@ -368,7 +406,7 @@ export default function ReaderScreen() {
                     setAiTarget((prev) => ({
                       visible: !prev.visible,
                       blockId: prev.blockId || doc.blocks[0]?.id || 'doc',
-                      excerpt: prev.excerpt || doc.tldr[0] || doc.title,
+                      excerpt: prev.excerpt || getFallbackExcerpt(doc),
                     }));
                   }}
                   style={[
@@ -730,7 +768,7 @@ export default function ReaderScreen() {
                 setAiTarget((prev) => ({
                   visible: true,
                   blockId: prev.blockId || doc.blocks[0]?.id || 'doc',
-                  excerpt: prev.excerpt || doc.tldr[0] || doc.title,
+                  excerpt: prev.excerpt || getFallbackExcerpt(doc),
                 }));
               }}
               style={[styles.dockAiBtn, { backgroundColor: theme.accent }]}
@@ -885,12 +923,105 @@ export default function ReaderScreen() {
               </Text>
             </Pressable>
 
+            {doc.blocks.some((b) => b.type === 'hero_gallery' || b.type === 'figure') && (
+              <Pressable
+                disabled={ocrLoading}
+                onPress={async () => {
+                  triggerTapHaptic();
+                  setOcrLoading(true);
+                  setOcrStatus(null);
+                  try {
+                    await ocrDocumentImages(doc.id);
+                    triggerSuccessHaptic();
+                    setOcrStatus('已识别图片文字并追加到正文末尾');
+                    setMoreOpen(false);
+                  } catch (err) {
+                    setOcrStatus(err instanceof Error ? err.message : '识图失败');
+                  } finally {
+                    setOcrLoading(false);
+                  }
+                }}
+                style={[styles.moreRow, { borderBottomColor: theme.borderSubtle }]}
+              >
+                <Sparkles size={17} color={theme.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.moreRowText, { color: theme.text }]}>
+                    {ocrLoading ? '正在识别图片中的文字…' : 'AI 识别图片中的文字（转录为可读段落）'}
+                  </Text>
+                  {!!ocrStatus && (
+                    <Text style={[styles.moreRowSub, { color: theme.accentText }]}>
+                      {ocrStatus}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            )}
+
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic();
+                setColPickerOpen((v) => !v);
+              }}
+              style={[styles.moreRow, { borderBottomColor: theme.borderSubtle }]}
+            >
+              <FolderOpen size={17} color={theme.textSecondary} />
+              <Text style={[styles.moreRowText, { color: theme.text, flex: 1 }]}>
+                更换所属专辑
+              </Text>
+              <Text style={{ fontSize: 12, color: theme.textMuted }}>{doc.topic}</Text>
+            </Pressable>
+
+            {colPickerOpen && (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                  paddingVertical: 10,
+                  borderBottomWidth: 1,
+                  borderBottomColor: theme.borderSubtle,
+                }}
+              >
+                {collections.map((c) => {
+                  const active = c.id === doc.collectionId;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      onPress={async () => {
+                        triggerSuccessHaptic();
+                        await updateDocumentCollection(doc.id, c.id).catch(() => {});
+                        setColPickerOpen(false);
+                      }}
+                      style={{
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 99,
+                        borderWidth: 1,
+                        backgroundColor: active ? theme.accentSoft : theme.surfaceMuted,
+                        borderColor: active ? theme.accent : theme.border,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: active ? '700' : '500',
+                          color: active ? theme.accentText : theme.textSecondary,
+                        }}
+                      >
+                        {c.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+
             <Pressable
               onPress={() => {
                 setMoreOpen(false);
                 Linking.openURL(doc.originalUrl).catch(() => {});
               }}
-              style={[styles.moreRow, { borderBottomColor: 'transparent' }]}
+              style={[styles.moreRow, { borderBottomColor: theme.borderSubtle }]}
             >
               <ExternalLink size={17} color={theme.textSecondary} />
               <View style={{ flex: 1 }}>
@@ -904,6 +1035,39 @@ export default function ReaderScreen() {
                   {doc.originalUrl}
                 </Text>
               </View>
+            </Pressable>
+
+            <Pressable
+              onPress={async () => {
+                if (!confirmDelete) {
+                  triggerTapHaptic();
+                  setConfirmDelete(true);
+                  return;
+                }
+                triggerSuccessHaptic();
+                setMoreOpen(false);
+                setConfirmDelete(false);
+                await deleteDocument(doc.id).catch(() => {});
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/');
+                }
+              }}
+              style={[styles.moreRow, { borderBottomColor: 'transparent' }]}
+            >
+              <Trash2 size={17} color={confirmDelete ? theme.accent : theme.textMuted} />
+              <Text
+                style={[
+                  styles.moreRowText,
+                  {
+                    color: confirmDelete ? theme.accent : theme.textSecondary,
+                    fontWeight: confirmDelete ? '700' : '500',
+                  },
+                ]}
+              >
+                {confirmDelete ? '再次点击确认删除这篇文章' : '删除这篇文章'}
+              </Text>
             </Pressable>
           </View>
         </View>

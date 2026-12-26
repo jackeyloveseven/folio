@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react-native';
 import { PlatformAccountId } from '@/domain/types';
 import { useApp } from '@/store/AppContext';
-import { savePlatformSourceConfig } from '@/services/ingestClient';
+import { savePlatformSourceConfig, testPlatformSourceConnection } from '@/services/ingestClient';
 import { FONTS, SOURCE_META } from '@/theme/tokens';
 import { triggerSuccessHaptic, triggerTapHaptic } from '@/utils/haptics';
 
@@ -32,7 +32,7 @@ const PLATFORM_GUIDE: Record<
   {
     title: string;
     subtitle: string;
-    modes: Array<{ id: string; label: string; desc: string }>;
+    modes: { id: string; label: string; desc: string }[];
     credLabel: string;
     credPlaceholder: string;
     howToGet: string;
@@ -108,7 +108,6 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
     ingestServerOnline,
     ingestServerUrl,
     syncAccount,
-    addDocument,
     recordIngestLog,
   } = useApp();
 
@@ -119,17 +118,12 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
   const [mode, setMode] = useState(current.mode || guide.modes[0].id);
   const [accountHint, setAccountHint] = useState(current.accountHint || '');
   const [credentialInput, setCredentialInput] = useState('');
+  const [extraInput, setExtraInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setMode(current.mode || guide.modes[0].id);
-    setAccountHint(current.accountHint || '');
-    setCredentialInput('');
-    setFeedback(null);
-    setError(null);
-  }, [platformId]);
 
   const handleSave = async () => {
     triggerTapHaptic();
@@ -160,17 +154,51 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
         target: platformId,
         mode,
         accountHint: accountHint.trim() || undefined,
-        cookie: platformId !== 'wechat' ? credentialInput.trim() || undefined : undefined,
+        cookie:
+          platformId === 'x_thread'
+            ? extraInput.trim() || undefined
+            : credentialInput.trim() || undefined,
+        bearerToken: platformId === 'x_thread' ? credentialInput.trim() || undefined : undefined,
+        rssUrls: platformId === 'wechat' ? extraInput.trim() : undefined,
         serverUrl: ingestServerUrl,
       });
       setSourcesOverview(next);
       setCredentialInput('');
+      setExtraInput('');
       setFeedback('配置已安全保存至本机 server/data/sources.local.json（明文凭据不回显）。');
       triggerSuccessHaptic();
     } catch (err) {
       setError(err instanceof Error ? err.message : '保存失败');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    triggerTapHaptic();
+    setError(null);
+    setFeedback(null);
+    if (!ingestServerOnline) {
+      setError('本地引擎未连接，请先运行 npm run ingest-server 后再测试连通性。');
+      return;
+    }
+    setTesting(true);
+    try {
+      const res = await testPlatformSourceConnection({
+        target: platformId,
+        serverUrl: ingestServerUrl,
+      });
+      if (res.sources) setSourcesOverview(res.sources);
+      if (res.ok) {
+        triggerSuccessHaptic();
+        setFeedback(res.message);
+      } else {
+        setError(res.message);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '测试失败');
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -207,21 +235,50 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
     }
   };
 
-  const handleQuickDemoSync = () => {
+  const handleSync = async () => {
     triggerTapHaptic();
-    const doc = syncAccount(platformId);
-    if (doc) {
-      addDocument(doc);
+    setSyncing(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const result = await syncAccount(platformId);
+      if (!result.online) {
+        setError(result.message || '本地引擎未连接');
+        recordIngestLog({
+          kind: 'sync',
+          title: `${meta.label} 同步失败`,
+          target: meta.label,
+          status: 'error',
+          detail: result.message || '本地引擎未连接',
+        });
+        return;
+      }
       recordIngestLog({
         kind: 'sync',
-        title: doc.title,
+        title: `${meta.label} 平台同步`,
         target: meta.label,
         status: 'success',
-        detail: `已从 ${meta.label} 拉取示范收藏入库`,
-        docId: doc.id,
+        detail: result.message || `新增 ${result.added} 篇，当前共 ${result.serverCount} 篇收录`,
       });
       triggerSuccessHaptic();
-      setFeedback(`已拉取 1 篇 ${meta.label} 收藏到「今日轻读」。`);
+      setFeedback(
+        result.message ||
+          (result.added > 0
+            ? `已同步 ${result.added} 篇新收录到「今日轻读」。`
+            : `同步完成（共 ${result.serverCount} 篇收录），暂无新增内容。`)
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '同步失败';
+      setError(msg);
+      recordIngestLog({
+        kind: 'sync',
+        title: `${meta.label} 同步未完成`,
+        target: meta.label,
+        status: 'error',
+        detail: msg,
+      });
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -338,7 +395,7 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
             ]}
           />
 
-          {platformId !== 'wechat' && (
+          {platformId === 'xiaohongshu' && (
             <>
               <View style={styles.credLabelRow}>
                 <KeyRound size={12.5} color={theme.textMuted} />
@@ -350,6 +407,107 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
                 value={credentialInput}
                 onChangeText={setCredentialInput}
                 placeholder={guide.credPlaceholder}
+                placeholderTextColor={theme.textMuted}
+                secureTextEntry
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.bg,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontFamily: FONTS.mono,
+                  },
+                ]}
+              />
+            </>
+          )}
+
+          {platformId === 'x_thread' && (
+            <>
+              <View style={styles.credLabelRow}>
+                <KeyRound size={12.5} color={theme.textMuted} />
+                <Text style={{ fontSize: 12, color: theme.textSecondary }}>
+                  X API v2 Bearer Token（推荐，用于自动同步本人书签）
+                </Text>
+              </View>
+              <TextInput
+                value={credentialInput}
+                onChangeText={setCredentialInput}
+                placeholder="填写含 bookmark.read 权限的 Bearer Token（可选）..."
+                placeholderTextColor={theme.textMuted}
+                secureTextEntry
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.bg,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontFamily: FONTS.mono,
+                  },
+                ]}
+              />
+              <View style={styles.credLabelRow}>
+                <KeyRound size={12.5} color={theme.textMuted} />
+                <Text style={{ fontSize: 12, color: theme.textSecondary }}>
+                  X 网页版 Cookie（可选：auth_token=...; ct0=...）
+                </Text>
+              </View>
+              <TextInput
+                value={extraInput}
+                onChangeText={setExtraInput}
+                placeholder="仅需标识网页登录态时填写，普通公开推文无需填写..."
+                placeholderTextColor={theme.textMuted}
+                secureTextEntry
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.bg,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontFamily: FONTS.mono,
+                  },
+                ]}
+              />
+            </>
+          )}
+
+          {platformId === 'wechat' && (
+            <>
+              <View style={styles.credLabelRow}>
+                <KeyRound size={12.5} color={theme.textMuted} />
+                <Text style={{ fontSize: 12, color: theme.textSecondary }}>
+                  公众号 RSS 订阅源（WeWe-RSS / RSSHub，每行一条{current.rssCount ? ` · 已配 ${current.rssCount} 条` : ''}）
+                </Text>
+              </View>
+              <TextInput
+                value={extraInput}
+                onChangeText={setExtraInput}
+                placeholder="https://your-wewe-rss.example/feeds/all.atom"
+                placeholderTextColor={theme.textMuted}
+                multiline
+                numberOfLines={3}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.bg,
+                    borderColor: theme.border,
+                    color: theme.text,
+                    fontFamily: FONTS.mono,
+                    minHeight: 68,
+                    textAlignVertical: 'top',
+                  },
+                ]}
+              />
+              <View style={styles.credLabelRow}>
+                <KeyRound size={12.5} color={theme.textMuted} />
+                <Text style={{ fontSize: 12, color: theme.textSecondary }}>
+                  微信 Cookie（可选，遇「环境异常」登录墙时填写）
+                </Text>
+              </View>
+              <TextInput
+                value={credentialInput}
+                onChangeText={setCredentialInput}
+                placeholder="从已登录 mp.weixin.qq.com 复制 Cookie（可选）..."
                 placeholderTextColor={theme.textMuted}
                 secureTextEntry
                 style={[
@@ -415,15 +573,38 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
 
           <View style={styles.secondaryRow}>
             <Pressable
-              onPress={handleQuickDemoSync}
+              onPress={handleTest}
+              disabled={testing || saving || syncing}
               style={[
                 styles.outlineBtn,
                 { borderColor: theme.border, backgroundColor: theme.bg },
               ]}
             >
-              <RefreshCw size={13} color={theme.accent} />
+              {testing ? (
+                <ActivityIndicator size="small" color={theme.accent} />
+              ) : (
+                <ShieldCheck size={13} color={theme.accent} />
+              )}
               <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text }}>
-                拉取 1 条测试收藏
+                {testing ? '检测中…' : '测试连接'}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleSync}
+              disabled={syncing || saving || testing}
+              style={[
+                styles.outlineBtn,
+                { borderColor: theme.border, backgroundColor: theme.bg },
+              ]}
+            >
+              {syncing ? (
+                <ActivityIndicator size="small" color={theme.accent} />
+              ) : (
+                <RefreshCw size={13} color={theme.accent} />
+              )}
+              <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text }}>
+                {syncing ? '同步中…' : '立即同步收藏'}
               </Text>
             </Pressable>
 
@@ -432,11 +613,11 @@ export const PlatformConnectSheet: React.FC<PlatformConnectSheetProps> = ({
                 onPress={handleDisconnect}
                 style={[
                   styles.outlineBtn,
-                  { borderColor: theme.border, backgroundColor: theme.bg },
+                  { borderColor: theme.border, backgroundColor: theme.bg, flex: 0.72 },
                 ]}
               >
                 <Unlink size={13} color={theme.textMuted} />
-                <Text style={{ fontSize: 12.5, color: theme.textMuted }}>清除凭据</Text>
+                <Text style={{ fontSize: 12.5, color: theme.textMuted }}>清除</Text>
               </Pressable>
             )}
           </View>

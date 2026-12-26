@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   Modal,
@@ -38,8 +38,8 @@ export const DraggableSheet: React.FC<DraggableSheetProps> = ({
 }) => {
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_SHEET_BREAKPOINT;
-  const translateY = useRef(new Animated.Value(320)).current;
-  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const [translateY] = useState(() => new Animated.Value(320));
+  const [backdropOpacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (visible) {
@@ -77,7 +77,7 @@ export const DraggableSheet: React.FC<DraggableSheetProps> = ({
     ]).start(() => onClose());
   };
 
-  const panResponder = useRef(
+  const [panResponder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
@@ -102,7 +102,7 @@ export const DraggableSheet: React.FC<DraggableSheetProps> = ({
         }
       },
     })
-  ).current;
+  );
 
   const pctLabel = heightRatio
     ? (`${Math.round(heightRatio * 100)}%` as `${number}%`)
