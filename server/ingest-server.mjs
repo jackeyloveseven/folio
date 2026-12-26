@@ -1237,6 +1237,19 @@ async function fetchXThread(rawUrl, baseOrigin, docId) {
         timestamp: t.created_at ? String(t.created_at).slice(0, 16) : 'X 推文段落',
       });
     });
+    // 支持 X Long-form Article（FxTwitter 返回 tweet.article.content.blocks）
+    const articleBlocks = t.article?.content?.blocks;
+    if (Array.isArray(articleBlocks) && articleBlocks.length > 0) {
+      articleBlocks.forEach((ab) => {
+        const txt = String(ab?.text || '').trim();
+        if (txt) {
+          steps.push({
+            text: txt,
+            timestamp: t.article?.title ? `X 长文 · ${String(t.article.title).slice(0, 24)}` : 'X 长文段落',
+          });
+        }
+      });
+    }
   });
 
   const blocks = steps.map((step, i) => ({
@@ -1289,8 +1302,9 @@ async function fetchXThread(rawUrl, baseOrigin, docId) {
     });
   }
 
-  const firstLine = (steps[0]?.text || tweet.text || '').slice(0, 56);
-  const title = firstLine.length >= 56 ? `${firstLine}…` : firstLine || `@${user} 的 X 笔记`;
+  const articleTitle = String(tweet.article?.title || '').trim();
+  const firstLine = (articleTitle || steps[0]?.text || tweet.text || '').slice(0, 56);
+  const title = firstLine.length >= 56 && !articleTitle ? `${firstLine}…` : firstLine || `@${user} 的 X 笔记`;
 
   return {
     title,
@@ -1796,7 +1810,8 @@ function plainTextToBlocks(text, docId) {
 
 // 浏览器插件通道：复用用户在 PC 浏览器里已经合法的登录态，
 // 把页面上抓到的结构化正文 / 原图 URL 交给本地引擎统一转成 Block AST。
-function ingestClip(payload, baseOrigin) {
+// 若 X 推文含 "Show more" 截断或为 X Article，自动通过 FxTwitter 拉取完整未截断全文。
+async function ingestClip(payload, baseOrigin) {
   const url = String(payload?.url || '').trim();
   const platform = String(payload?.platform || '').trim();
   const source = ['xiaohongshu', 'x_thread', 'wechat', 'blog', 'arxiv'].includes(platform)
@@ -1805,6 +1820,42 @@ function ingestClip(payload, baseOrigin) {
     ? detectSource(url)
     : 'blog';
   const docId = `live-clip-${source}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+  const rawTextStr = String(payload?.text || '').trim();
+  const rawTitleStr = String(payload?.title || '').trim();
+  const looksTruncatedX =
+    source === 'x_thread' &&
+    /status\/\d+/i.test(url) &&
+    (payload?.truncated || /\bShow more\b/i.test(rawTextStr) || /^Article$/i.test(rawTitleStr) || rawTextStr.length < 40);
+
+  if (looksTruncatedX) {
+    try {
+      const fullX = await fetchXThread(url, baseOrigin, docId);
+      const extLinks = Array.isArray(payload?.externalLinks)
+        ? payload.externalLinks.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 6)
+        : [];
+      if (extLinks.length > 0 && !fullX.blocks.some((b) => b.type === 'callout')) {
+        fullX.blocks.push({
+          id: `${docId}-extlinks`,
+          type: 'callout',
+          title: '关联外部资源与链接',
+          items: extLinks,
+        });
+      }
+      return upsertDoc(
+        buildDocument({
+          extracted: fullX,
+          source: 'x_thread',
+          url,
+          docId,
+          collectionId: payload?.collectionId,
+          tag: 'X 完整全文',
+        })
+      );
+    } catch {
+      // FxTwitter 失败时降级保留下方原 clip 内容
+    }
+  }
 
   const images = (Array.isArray(payload?.images) ? payload.images : [])
     .map((u) => String(u || '').trim())
@@ -1890,8 +1941,19 @@ function ingestClip(payload, baseOrigin) {
   const finalUrl = /^https?:\/\//i.test(url)
     ? url
     : `https://folio.local/clip/${encodeURIComponent(title)}`;
+  const isCardOnlyXhs =
+    source === 'xiaohongshu' &&
+    rawTextStr.length <= rawTitleStr.length + 15 &&
+    proxiedImages.length <= 1;
   return upsertDoc(
-    buildDocument({ extracted, source, url: finalUrl, docId, collectionId: payload?.collectionId, tag: '浏览器插件收录' })
+    buildDocument({
+      extracted,
+      source,
+      url: finalUrl,
+      docId,
+      collectionId: payload?.collectionId,
+      tag: isCardOnlyXhs ? '仅卡片摘要' : '浏览器插件收录',
+    })
   );
 }
 
@@ -2884,7 +2946,23 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (reqUrl.pathname.startsWith('/api/documents/')) {
-      const docId = decodeURIComponent(reqUrl.pathname.slice('/api/documents/'.length));
+      const restPath = reqUrl.pathname.slice('/api/documents/'.length);
+      if (req.method === 'POST' && restPath.endsWith('/translate')) {
+        const targetId = decodeURIComponent(restPath.slice(0, -'/translate'.length));
+        try {
+          const docs = loadSavedDocs();
+          const doc = docs.find((d) => d.id === targetId);
+          if (!doc) return sendJson(res, 404, { error: '文档不存在' });
+          const translated = await translateDocumentToBilingual(doc);
+          saveDocs(docs.map((d) => (d.id === targetId ? translated : d)));
+          return sendJson(res, 200, { ok: true, document: translated });
+        } catch (err) {
+          return sendJson(res, 502, {
+            error: err instanceof Error ? err.message : '双语翻译失败',
+          });
+        }
+      }
+      const docId = decodeURIComponent(restPath);
       if (!docId || docId.includes('/')) {
         return sendJson(res, 400, { error: '无效的文档 ID' });
       }
@@ -3074,10 +3152,68 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { document: doc });
     }
 
+async function translateDocumentToBilingual(doc) {
+  const candidates = [];
+  for (let i = 0; i < (doc.blocks || []).length; i++) {
+    const b = doc.blocks[i];
+    if (!b || (b.type !== 'paragraph' && b.type !== 'thread_step' && b.type !== 'quote')) continue;
+    const text = String(b.text || '').trim();
+    const ascii = (text.match(/[A-Za-z]/g) || []).length;
+    const cjk = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+    if (ascii >= 28 && ascii > cjk * 1.4) {
+      candidates.push({ idx: i, block: b, text });
+    }
+  }
+  if (candidates.length === 0) {
+    return doc;
+  }
+
+  const nextBlocks = [...(doc.blocks || [])];
+  for (let start = 0; start < candidates.length; start += 2) {
+    const batch = candidates.slice(start, start + 2);
+    const promptList = batch.map((c, j) => `[${j}] ${c.text.slice(0, 1200)}`).join('\n\n');
+    const messages = [
+      {
+        role: 'system',
+        content:
+          '你是资深 AI 技术文章翻译专家。把下面编号的英文段落逐条翻译为准确、自然、地道的技术简体中文，保留英文专有名词（如 GRPO、OPD、Flow Matching、Attention、Tokenizer）。' +
+          '只输出严格 JSON 数组，长度与输入一致，格式：["中文译文0","中文译文1",...]。不要 markdown 代码块，不要解释。',
+      },
+      { role: 'user', content: promptList },
+    ];
+    const res = await callAiChatWithFallback(messages, 1800, 45000);
+    let raw = String(res.answer || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+    const arrStart = raw.indexOf('[');
+    const arrEnd = raw.lastIndexOf(']');
+    if (arrStart === -1 || arrEnd <= arrStart) {
+      throw new Error('AI 翻译结果非合法 JSON 数组');
+    }
+    const translations = JSON.parse(raw.slice(arrStart, arrEnd + 1));
+    batch.forEach((c, j) => {
+      const zh = String(translations[j] || '').trim();
+      if (!zh) return;
+      nextBlocks[c.idx] = {
+        id: c.block.id,
+        type: 'bilingual',
+        en: c.text,
+        zh,
+      };
+    });
+  }
+
+  const firstZh = nextBlocks.find((b) => b.type === 'bilingual' && b.zh)?.zh || '';
+  return {
+    ...doc,
+    hasBilingual: true,
+    subtitle: firstZh ? firstZh.slice(0, 120) : doc.subtitle,
+    blocks: nextBlocks,
+  };
+}
+
     if (req.method === 'POST' && reqUrl.pathname === '/api/ingest-clip') {
       try {
         const body = await readJsonBody(req, 8 * 1024 * 1024);
-        const doc = ingestClip(body, baseOrigin);
+        const doc = await ingestClip(body, baseOrigin);
         return sendJson(res, 200, { document: doc });
       } catch (err) {
         return sendJson(res, 422, {
@@ -3100,7 +3236,7 @@ const server = http.createServer(async (req, res) => {
             const payload = body.collectionId && !item.collectionId
               ? { ...item, collectionId: body.collectionId }
               : item;
-            documents.push(ingestClip(payload, baseOrigin));
+            documents.push(await ingestClip(payload, baseOrigin));
           } catch (err) {
             errors.push({
               url: String(item?.url || ''),

@@ -30,6 +30,8 @@
 | GET | `/api/documents/urls` | — | `{ urls, xhsNoteIds, xStatusIds, count }` | 轻量去重索引，供浏览器插件增量同步跳过已入库内容 |
 | PATCH | `/api/documents/:id` | `{ collectionId?, title?, tags?, status?, progress? }` | `{ ok, document }` | 修改已入库文档的所属专辑、标题或状态 |
 | DELETE | `/api/documents/:id` | — | `{ ok, id, count }` | 从 `documents.json` 删除指定文档并清理阅读进度 |
+| POST | `/api/documents/:id/translate` | — | `{ ok, document }` | 调用 AI 将英文段落原地升级为 `bilingual` 中英对照块并持久化 |
+| POST | `/api/ocr-images` | `{ docId }` | `{ ok, document, model }` | 调用多模态 AI 识别文章图片中的文字并追加转录段落 |
 | POST | `/api/ingest` | `{ urls: string[] \| url: string, collectionId? }` | `{ documents, errors, elapsedMs }` | 去重后以并发池（限 3）抓取，单次上限 20；逐条回报错误；全部失败返回 422 |
 | POST | `/api/ingest-text` | `{ title?, url?, rawText, source?, collectionId? }` | `{ document }` | 文本/口令快录；无 URL 时生成唯一 `https://folio.local/clip/<docId>` |
 | POST | `/api/ingest-clip` | `{ url, platform, title, subtitle?, author?, authorHandle?, text?, html?, images?, collectionId? }` | `{ document }` | 浏览器插件（已登录态页面）结构化收录 |

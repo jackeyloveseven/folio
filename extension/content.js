@@ -296,18 +296,23 @@
         /(?:x\.com|twitter\.com)\/[^/]+\/status\/\d+/
       ).map(normalizeXStatusUrl)
     );
-    const items = tweets.map((t, idx) => ({
-      url: t.permalink || links[idx] || location.href,
-      platform: 'x_thread',
-      title: (t.text || '').split('\n')[0]?.slice(0, 56) || document.title,
-      subtitle: '已从 X 已登录页面直接收录推文与配图。',
-      author: t.author || t.handle || 'X 作者',
-      authorHandle: t.handle || 'X 书签',
-      text: t.text || '（配图推文）',
-      images: t.images,
-      quote: t.quote,
-      externalLinks: t.externalLinks,
-    }));
+    const items = tweets.map((t, idx) => {
+      const title = (t.text || '').split('\n')[0]?.slice(0, 56) || document.title;
+      const truncated = /\bShow more\b/i.test(t.text || '') || /^Article$/i.test(title.trim());
+      return {
+        url: t.permalink || links[idx] || location.href,
+        platform: 'x_thread',
+        title,
+        subtitle: '已从 X 已登录页面直接收录推文与配图。',
+        author: t.author || t.handle || 'X 作者',
+        authorHandle: t.handle || 'X 书签',
+        text: t.text || '（配图推文）',
+        images: t.images,
+        quote: t.quote,
+        externalLinks: t.externalLinks,
+        truncated,
+      };
+    });
     return {
       platform: 'x_thread',
       url: links[0] || location.href,
@@ -585,10 +590,11 @@
               consecutiveExisting += 1;
             } else {
               consecutiveExisting = 0;
+              const tTitle = (t.text || '').split('\n')[0]?.slice(0, 56) || 'X 收藏推文';
               pendingClips.push({
                 url: t.permalink || location.href,
                 platform: 'x_thread',
-                title: (t.text || '').split('\n')[0]?.slice(0, 56) || 'X 收藏推文',
+                title: tTitle,
                 subtitle: '已从 X 已登录页面滚动同步。',
                 author: t.author || t.handle || 'X 作者',
                 authorHandle: t.handle || 'X 书签',
@@ -596,6 +602,7 @@
                 images: t.images,
                 quote: t.quote,
                 externalLinks: t.externalLinks,
+                truncated: /\bShow more\b/i.test(t.text || '') || /^Article$/i.test(tTitle.trim()),
               });
             }
           }

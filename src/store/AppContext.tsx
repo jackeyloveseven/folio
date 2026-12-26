@@ -36,6 +36,7 @@ import {
   saveIngestLog,
   syncPlatformViaServer,
   synthesizeCollectionViaServer,
+  translateDocumentViaServer,
   updateDocumentViaServer,
 } from '@/services/ingestClient';
 import type { PersistedAppState, SynthesisVersion } from '@/services/ingestClient';
@@ -91,6 +92,7 @@ interface AppContextValue {
   deleteDocument: (docId: string) => Promise<void>;
   updateDocumentCollection: (docId: string, collectionId: string) => Promise<void>;
   ocrDocumentImages: (docId: string) => Promise<KnowledgeDocument>;
+  translateDocument: (docId: string) => Promise<KnowledgeDocument>;
   syncAccount: (accountId: PlatformAccountId) => Promise<{
     online: boolean;
     added: number;
@@ -489,6 +491,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return res.document;
   }, [ingestServerUrl]);
 
+  const translateDocument = useCallback(async (docId: string) => {
+    const updated = await translateDocumentViaServer({ docId, serverUrl: ingestServerUrl });
+    setDocuments((prev) => prev.map((d) => (d.id === docId ? updated : d)));
+    return updated;
+  }, [ingestServerUrl]);
+
   // 真实同步：调用 /api/sources/sync 从本人平台收藏/书签/RSS 拉取新内容并合并到本地。
   const syncAccount = useCallback(async (accountId: PlatformAccountId) => {
     const health = await checkIngestServer(ingestServerUrl);
@@ -657,6 +665,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       deleteDocument,
       updateDocumentCollection,
       ocrDocumentImages,
+      translateDocument,
       syncAccount,
       toggleHighlight,
       saveAnnotation,
@@ -708,6 +717,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       deleteDocument,
       updateDocumentCollection,
       ocrDocumentImages,
+      translateDocument,
       syncAccount,
       toggleHighlight,
       saveAnnotation,

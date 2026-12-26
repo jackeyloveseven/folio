@@ -99,6 +99,7 @@ export default function ReaderScreen() {
     deleteDocument,
     updateDocumentCollection,
     ocrDocumentImages,
+    translateDocument,
     toggleHighlight,
     saveAnnotation,
     isBlockHighlighted,
@@ -117,6 +118,8 @@ export default function ReaderScreen() {
   const [colPickerOpen, setColPickerOpen] = useState(false);
   const [ocrLoading, setOcrLoading] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
+  const [translating, setTranslating] = useState(false);
+  const [translateStatus, setTranslateStatus] = useState<string | null>(null);
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
   const [aiTarget, setAiTarget] = useState<{
     visible: boolean;
@@ -922,6 +925,40 @@ export default function ReaderScreen() {
                 {doc.status === 'digested' ? '取消「已消化」标记' : '标记为「已消化」'}
               </Text>
             </Pressable>
+
+            {!doc.hasBilingual && (
+              <Pressable
+                disabled={translating}
+                onPress={async () => {
+                  triggerTapHaptic();
+                  setTranslating(true);
+                  setTranslateStatus(null);
+                  try {
+                    await translateDocument(doc.id);
+                    triggerSuccessHaptic();
+                    setTranslateStatus('已生成中英双语对照（可切换左右分栏）');
+                    setMoreOpen(false);
+                  } catch (err) {
+                    setTranslateStatus(err instanceof Error ? err.message : '翻译失败');
+                  } finally {
+                    setTranslating(false);
+                  }
+                }}
+                style={[styles.moreRow, { borderBottomColor: theme.borderSubtle }]}
+              >
+                <Languages size={17} color={theme.accent} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.moreRowText, { color: theme.text }]}>
+                    {translating ? '正在生成中英双语对照…' : 'AI 生成中英双语对照'}
+                  </Text>
+                  {!!translateStatus && (
+                    <Text style={[styles.moreRowSub, { color: theme.accentText }]}>
+                      {translateStatus}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
+            )}
 
             {doc.blocks.some((b) => b.type === 'hero_gallery' || b.type === 'figure') && (
               <Pressable

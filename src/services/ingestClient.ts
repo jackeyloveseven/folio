@@ -411,6 +411,33 @@ export async function publishToCloudR2(
   }
 }
 
+export async function translateDocumentViaServer(params: {
+  docId: string;
+  serverUrl?: string;
+}): Promise<KnowledgeDocument> {
+  const base = params.serverUrl || DEFAULT_INGEST_SERVER;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  try {
+    const res = await fetch(
+      `${base}/api/documents/${encodeURIComponent(params.docId)}/translate`,
+      { method: 'POST', signal: controller.signal }
+    );
+    const data = (await res.json()) as { document?: KnowledgeDocument; error?: string };
+    if (!res.ok || !data.document) {
+      throw new Error(data.error || `双语翻译失败（HTTP ${res.status}）`);
+    }
+    return data.document;
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('双语翻译超时（90s），请稍后重试');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function ocrDocumentImagesViaServer(params: {
   docId: string;
   serverUrl?: string;
