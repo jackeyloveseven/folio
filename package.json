@@ -30,6 +30,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "ingest-server": "node server/ingest-server.mjs",
+    "publish-r2": "node scripts/publish-r2.mjs",
     "lint": "expo lint"
   },
   "private": true

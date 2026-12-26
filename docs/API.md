@@ -54,6 +54,7 @@
 | POST | `/api/ask` | `{ question, excerpt, docTitle, history? }` | `{ answer, model, via }` | 选中段落 + 最近 6 轮对话 → OpenAI 兼容 `chat/completions`；候选模型自动回退并缓存成功者 |
 | POST | `/api/synthesize` | `{ collectionId, collectionName, collectionDescription?, previousVersion?, documents, notes? }` | `{ synthesis, model, versions, via }` | 严格 JSON 输出（核心心智模型 / 演进 pillars / 踩坑 / 开放问题），截断 JSON 修补 + 一次重试；成功结果按版本留档 |
 | POST | `/api/export` | `{ collectionId, collectionName, collectionDescription?, synthesis?, documents }` | `{ ok, filename, relativePath, url }` | 生成零依赖单文件暖纸风 HTML 落盘 `exports/` |
+| POST | `/api/publish-r2` | — | `{ ok, url, count, bytes, bucketUsedMB }` | 免费额度预检后将脱敏 `feed.json` 推送至 Cloudflare R2（`https://img.jackeylove.me/folio/feed.json`）供手机端热更新 |
 | GET | `/api/export-file` | `?name=<filename>` | `text/html` | 文件名白名单 `folio-[\w-]+\.html`，防目录穿越 |
 
 ## 五、图片代理与缓存

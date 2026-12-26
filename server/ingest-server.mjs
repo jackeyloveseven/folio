@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -3350,6 +3351,25 @@ async function listVisionModels() {
       } catch (err) {
         return sendJson(res, 502, {
           error: err instanceof Error ? err.message : '图片文字识别失败',
+        });
+      }
+    }
+
+    if (req.method === 'POST' && reqUrl.pathname === '/api/publish-r2') {
+      try {
+        const scriptPath = path.join(ROOT, 'scripts', 'publish-r2.mjs');
+        const stdout = await new Promise((resolve, reject) => {
+          execFile('node', [scriptPath], { cwd: ROOT, timeout: 90000 }, (err, out, errOut) => {
+            if (err) return reject(new Error(errOut || err.message));
+            resolve(out);
+          });
+        });
+        const lines = String(stdout).trim().split(/\r?\n/);
+        const parsed = JSON.parse(lines[lines.length - 1]);
+        return sendJson(res, 200, parsed);
+      } catch (err) {
+        return sendJson(res, 502, {
+          error: err instanceof Error ? err.message : '推送到 Cloudflare R2 失败',
         });
       }
     }

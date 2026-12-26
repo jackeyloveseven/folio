@@ -22,13 +22,16 @@ import {
 import { INITIAL_SYNTHESES, USER_COLLECTIONS } from '@/data/collections';
 import {
   checkIngestServer,
+  DEFAULT_CLOUD_FEED_URL,
   DEFAULT_INGEST_SERVER,
   DEFAULT_SOURCES_OVERVIEW,
   deleteDocumentViaServer,
   fetchAppState,
+  fetchCloudFeed,
   fetchIngestLogs,
   fetchPersistedDocuments,
   ocrDocumentImagesViaServer,
+  publishToCloudR2,
   saveAppState,
   saveIngestLog,
   syncPlatformViaServer,
@@ -40,6 +43,8 @@ import { FontStyleId, ThemeId, ThemePalette, THEMES } from '@/theme/tokens';
 
 const STORAGE_KEY_PREFS = '@folio/prefs_v1';
 const STORAGE_KEY_SERVER = '@folio/ingest_server_v1';
+const STORAGE_KEY_CLOUD_FEED = '@folio/cloud_feed_url_v1';
+const STORAGE_KEY_CLOUD_DOCS = '@folio/cloud_docs_v1';
 
 interface AppContextValue {
   documents: KnowledgeDocument[];
@@ -56,9 +61,14 @@ interface AppContextValue {
   ingestServerOnline: boolean | null;
   serverDocCount: number;
   engineHealth: EngineHealthSnapshot | null;
+  cloudFeedUrl: string;
+  cloudUpdatedAt: string;
   sourcesOverview: SourcesOverview;
   ingestLogs: IngestLogEntry[];
   setIngestServerUrl: (url: string) => void;
+  setCloudFeedUrl: (url: string) => void;
+  syncFromCloudFeed: (overrideUrl?: string) => Promise<{ count: number; updatedAt: string }>;
+  publishToCloudFeed: () => Promise<{ url: string; count: number; bucketUsedMB?: number }>;
   refreshEngineStatus: (overrideUrl?: string) => Promise<boolean>;
   setSourcesOverview: (next: SourcesOverview) => void;
   recordIngestLog: (entry: Omit<IngestLogEntry, 'id' | 'createdAt'>) => void;
@@ -133,6 +143,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [ingestServerOnline, setIngestServerOnline] = useState<boolean | null>(null);
   const [serverDocCount, setServerDocCount] = useState(0);
   const [engineHealth, setEngineHealth] = useState<EngineHealthSnapshot | null>(null);
+  const [cloudFeedUrl, setCloudFeedUrlState] = useState(DEFAULT_CLOUD_FEED_URL);
+  const [cloudUpdatedAt, setCloudUpdatedAt] = useState('');
   const [sourcesOverview, setSourcesOverview] = useState<SourcesOverview>(DEFAULT_SOURCES_OVERVIEW);
   const [ingestLogs, setIngestLogs] = useState<IngestLogEntry[]>([]);
   // 启动恢复完成前禁止自动回写，避免用初始状态覆盖服务端已保存的笔记/进度。
@@ -184,6 +196,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     AsyncStorage.setItem(STORAGE_KEY_SERVER, cleaned).catch(() => {});
   }, []);
 
+  const setCloudFeedUrl = useCallback((url: string) => {
+    const cleaned = url.trim() || DEFAULT_CLOUD_FEED_URL;
+    setCloudFeedUrlState(cleaned);
+    AsyncStorage.setItem(STORAGE_KEY_CLOUD_FEED, cleaned).catch(() => {});
+  }, []);
+
+  const syncFromCloudFeed = useCallback(async (overrideUrl?: string) => {
+    const target = overrideUrl || cloudFeedUrl;
+    const res = await fetchCloudFeed(target);
+    if (res.documents.length > 0) {
+      mergePersistedDocs(res.documents);
+      AsyncStorage.setItem(
+        STORAGE_KEY_CLOUD_DOCS,
+        JSON.stringify({ updatedAt: res.updatedAt, documents: res.documents })
+      ).catch(() => {});
+    }
+    if (res.updatedAt) setCloudUpdatedAt(res.updatedAt);
+    return { count: res.documents.length, updatedAt: res.updatedAt };
+  }, [cloudFeedUrl, mergePersistedDocs]);
+
+  const publishToCloudFeed = useCallback(async () => {
+    const res = await publishToCloudR2(ingestServerUrl);
+    setCloudUpdatedAt(new Date().toISOString());
+    return { url: res.url, count: res.count, bucketUsedMB: res.bucketUsedMB };
+  }, [ingestServerUrl]);
+
   const refreshPersistedDocs = useCallback(async (overrideUrl?: string) => {
     const target = overrideUrl || ingestServerUrl;
     const persisted = await fetchPersistedDocuments(target);
@@ -230,10 +268,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
       .catch(() => {});
 
-    AsyncStorage.getItem(STORAGE_KEY_SERVER)
-      .then(async (savedServer) => {
+    // 优先读取本地离线缓存的云端 R2 收藏，实现手机端无网秒开
+    AsyncStorage.getItem(STORAGE_KEY_CLOUD_DOCS)
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw) as { updatedAt?: string; documents?: KnowledgeDocument[] };
+        if (Array.isArray(parsed.documents) && parsed.documents.length > 0) {
+          mergePersistedDocs(parsed.documents);
+        }
+        if (parsed.updatedAt) setCloudUpdatedAt(parsed.updatedAt);
+      })
+      .catch(() => {});
+
+    Promise.all([
+      AsyncStorage.getItem(STORAGE_KEY_SERVER).catch(() => null),
+      AsyncStorage.getItem(STORAGE_KEY_CLOUD_FEED).catch(() => null),
+    ])
+      .then(async ([savedServer, savedFeed]) => {
         const resolved = savedServer || DEFAULT_INGEST_SERVER;
+        const resolvedFeed = savedFeed || DEFAULT_CLOUD_FEED_URL;
         if (active && savedServer) setIngestServerUrlState(savedServer);
+        if (active && savedFeed) setCloudFeedUrlState(savedFeed);
         const health = await checkIngestServer(resolved);
         if (!active) return;
         setIngestServerOnline(health.online);
@@ -246,6 +301,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const logs = await fetchIngestLogs(resolved);
           if (active && logs.length > 0) setIngestLogs(logs);
           await restoreAppState(resolved);
+        } else {
+          // 本地引擎离线（如手机端独立运行）：自动从 R2 云端 Feed 热更新拉取最新文章
+          const cloud = await fetchCloudFeed(resolvedFeed).catch(() => null);
+          if (active && cloud && cloud.documents.length > 0) {
+            mergePersistedDocs(cloud.documents);
+            if (cloud.updatedAt) setCloudUpdatedAt(cloud.updatedAt);
+            AsyncStorage.setItem(
+              STORAGE_KEY_CLOUD_DOCS,
+              JSON.stringify({ updatedAt: cloud.updatedAt, documents: cloud.documents })
+            ).catch(() => {});
+          }
         }
       })
       .catch(() => {
@@ -561,9 +627,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ingestServerOnline,
       serverDocCount,
       engineHealth,
+      cloudFeedUrl,
+      cloudUpdatedAt,
       sourcesOverview,
       ingestLogs,
       setIngestServerUrl,
+      setCloudFeedUrl,
+      syncFromCloudFeed,
+      publishToCloudFeed,
       refreshEngineStatus,
       setSourcesOverview,
       recordIngestLog,
@@ -608,9 +679,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ingestServerOnline,
       serverDocCount,
       engineHealth,
+      cloudFeedUrl,
+      cloudUpdatedAt,
       sourcesOverview,
       ingestLogs,
       setIngestServerUrl,
+      setCloudFeedUrl,
+      syncFromCloudFeed,
+      publishToCloudFeed,
       refreshEngineStatus,
       recordIngestLog,
       refreshPersistedDocs,

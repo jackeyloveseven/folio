@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   ChevronRight,
   ClipboardPaste,
+  Cloud,
   Cpu,
   Link2,
   MessageCircle,
@@ -44,12 +45,18 @@ export default function SourcesScreen() {
     serverDocCount,
     ingestServerUrl,
     engineHealth,
+    cloudFeedUrl,
+    cloudUpdatedAt,
+    syncFromCloudFeed,
+    publishToCloudFeed,
     refreshEngineStatus,
     openCapture,
     ingestLogs,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<SourcesTab>('channels');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudMsg, setCloudMsg] = useState<string | null>(null);
 
   const connectedCount = [
     sourcesOverview.xiaohongshu.connected,
@@ -457,6 +464,123 @@ export default function SourcesScreen() {
                   </Text>
                   <ChevronRight size={15} color={theme.textMuted} />
                 </Pressable>
+              </View>
+            </View>
+
+            {/* 云端 R2 热更新（免重装 APK） */}
+            <View style={styles.groupSection}>
+              <Text style={[styles.groupLabel, { color: theme.textMuted }]}>
+                云端 R2 热更新（免重装 APK）
+              </Text>
+              <View
+                style={[
+                  styles.groupedCard,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.groupedRow,
+                    { borderBottomWidth: 1, borderBottomColor: theme.borderSubtle },
+                  ]}
+                >
+                  <View style={[styles.iconSquare, { backgroundColor: theme.accentSoft }]}>
+                    <Cloud size={16} color={theme.accent} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[styles.rowTitle, { color: theme.text }]}>
+                      Cloudflare R2 个人同步源
+                    </Text>
+                    <Text
+                      style={[styles.rowSub, { color: theme.textMuted, fontFamily: FONTS.mono }]}
+                      numberOfLines={1}
+                    >
+                      {cloudFeedUrl}
+                    </Text>
+                    {!!cloudUpdatedAt && (
+                      <Text style={{ fontSize: 11, color: theme.textMuted }}>
+                        最近同步：{cloudUpdatedAt.slice(0, 19).replace('T', ' ')}
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                <View style={{ flexDirection: 'row', gap: 8, padding: 12 }}>
+                  <Pressable
+                    disabled={cloudBusy}
+                    onPress={async () => {
+                      triggerTapHaptic();
+                      setCloudBusy(true);
+                      setCloudMsg(null);
+                      try {
+                        const r = await syncFromCloudFeed();
+                        setCloudMsg(`已从 R2 拉取最新 ${r.count} 篇内容`);
+                      } catch (err) {
+                        setCloudMsg(err instanceof Error ? err.message : '拉取失败');
+                      } finally {
+                        setCloudBusy(false);
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 9,
+                      borderRadius: 9,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      backgroundColor: theme.bg,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12.5, fontWeight: '600', color: theme.text }}>
+                      {cloudBusy ? '同步中…' : '从 R2 拉取更新'}
+                    </Text>
+                  </Pressable>
+
+                  {ingestServerOnline && (
+                    <Pressable
+                      disabled={cloudBusy}
+                      onPress={async () => {
+                        triggerTapHaptic();
+                        setCloudBusy(true);
+                        setCloudMsg(null);
+                        try {
+                          const r = await publishToCloudFeed();
+                          setCloudMsg(
+                            `已推送 ${r.count} 篇到 R2（桶已用 ${r.bucketUsedMB ?? '-'} MB / 10 GB）`
+                          );
+                        } catch (err) {
+                          setCloudMsg(err instanceof Error ? err.message : '推送失败');
+                        } finally {
+                          setCloudBusy(false);
+                        }
+                      }}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 9,
+                        borderRadius: 9,
+                        backgroundColor: theme.accent,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#FFFFFF' }}>
+                        推送当前库到 R2
+                      </Text>
+                    </Pressable>
+                  )}
+                </View>
+
+                {!!cloudMsg && (
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      color: theme.accentText,
+                      paddingHorizontal: 14,
+                      paddingBottom: 12,
+                    }}
+                  >
+                    {cloudMsg}
+                  </Text>
+                )}
               </View>
             </View>
 

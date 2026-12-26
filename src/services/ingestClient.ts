@@ -17,6 +17,7 @@ function resolveDefaultServerUrl(): string {
 }
 
 export const DEFAULT_INGEST_SERVER = resolveDefaultServerUrl();
+export const DEFAULT_CLOUD_FEED_URL = 'https://img.jackeylove.me/folio/feed.json';
 
 export const DEFAULT_SOURCES_OVERVIEW: SourcesOverview = {
   xiaohongshu: {
@@ -264,6 +265,78 @@ export async function deleteDocumentViaServer(params: {
     throw new Error(data.error || `删除文档失败（HTTP ${res.status}）`);
   }
   return { count: data.count ?? 0 };
+}
+
+export async function fetchCloudFeed(
+  feedUrl = DEFAULT_CLOUD_FEED_URL
+): Promise<{ count: number; updatedAt: string; documents: KnowledgeDocument[] }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch(`${feedUrl}${feedUrl.includes('?') ? '&' : '?'}t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`云端 Feed 请求失败（HTTP ${res.status}）`);
+    }
+    const data = (await res.json()) as {
+      count?: number;
+      updatedAt?: string;
+      documents?: KnowledgeDocument[];
+    };
+    const docs = Array.isArray(data.documents) ? data.documents : [];
+    return {
+      count: data.count ?? docs.length,
+      updatedAt: data.updatedAt || '',
+      documents: docs,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('拉取 R2 云端内容超时（12s），请检查网络');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function publishToCloudR2(
+  serverUrl = DEFAULT_INGEST_SERVER
+): Promise<{ ok: boolean; url: string; count: number; bytes: number; bucketUsedMB?: number }> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 90000);
+  try {
+    const res = await fetch(`${serverUrl}/api/publish-r2`, {
+      method: 'POST',
+      signal: controller.signal,
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      url?: string;
+      count?: number;
+      bytes?: number;
+      bucketUsedMB?: number;
+      error?: string;
+    };
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `推送 R2 失败（HTTP ${res.status}）`);
+    }
+    return {
+      ok: true,
+      url: data.url || DEFAULT_CLOUD_FEED_URL,
+      count: data.count ?? 0,
+      bytes: data.bytes ?? 0,
+      bucketUsedMB: data.bucketUsedMB,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('推送 R2 超时（90s）');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function ocrDocumentImagesViaServer(params: {
