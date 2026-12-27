@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Folio · 拾页",
+    "name": "作岩居",
     "slug": "folio",
     "scheme": "folio",
     "version": "0.3.0",
@@ -18,7 +18,7 @@
     "android": {
       "package": "com.folio.reader",
       "adaptiveIcon": {
-        "backgroundColor": "#FAF8F4",
+        "backgroundColor": "#B5262B",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

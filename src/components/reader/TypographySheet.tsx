@@ -108,8 +108,8 @@ export const TypographySheet: React.FC<TypographySheetProps> = ({
         <View style={styles.row}>
           {(
             [
-              { id: 'serif', label: '社论衬线', sample: 'Aa 拾页' },
-              { id: 'sans', label: '清晰无衬线', sample: 'Aa 拾页' },
+              { id: 'serif', label: '社论衬线', sample: 'Aa 作岩居' },
+              { id: 'sans', label: '清晰无衬线', sample: 'Aa 作岩居' },
             ] as { id: FontStyleId; label: string; sample: string }[]
           ).map((item) => {
             const active = prefs.fontStyle === item.id;

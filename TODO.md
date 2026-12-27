@@ -1,4 +1,4 @@
-# Folio（拾页）待办清单（TODO）
+# Folio（作岩居）待办清单（TODO）
 
 > **更新时间**：2026-12-27 · 对应仓库版本 `v0.3.0`（`main`）  
 > **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/feed.json` 已同步（约 2.35 MB，桶用量 188.4 MB / 10 GB）。  

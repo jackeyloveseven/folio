@@ -817,11 +817,12 @@ SCENE_HTML = r"""<!DOCTYPE html>
   <section class="scene" id="s1">
     <div class="s1-grid"></div>
     <div class="s1-badge"><span class="dot"></span>494 篇实测入库 · v0.3.0</div>
+    <img id="s1-icon" src="assets/icon-yanju.png" alt="作岩居" style="width:108px;height:108px;margin-bottom:22px;z-index:2;filter:drop-shadow(0 14px 28px rgba(181,38,43,0.28));" />
     <div class="s1-wordmark-wrap" id="s1-logo">
       <div class="s1-wordmark">FOLIO</div>
       <div class="s1-underscore" id="s1-u"></div>
     </div>
-    <div class="s1-sub" id="s1-sub">拾页 <b>v0.3.0</b> · 你的 AI 知识私家报纸</div>
+    <div class="s1-sub" id="s1-sub">作岩居 <b>v0.3.0</b> · 谐音“做研究” · 你的 AI 知识私家报纸</div>
     <div class="s1-meta" id="s1-meta">
       <span>Noon Underscore 设计系统</span>
       <span class="sep"></span>
@@ -1138,11 +1139,12 @@ SCENE_HTML = r"""<!DOCTYPE html>
 
   <!-- SCENE 6 -->
   <section class="scene" id="s6">
+    <img src="assets/icon-yanju.png" alt="作岩居" style="width:92px;height:92px;margin-bottom:20px;" />
     <div class="s6-wordmark" id="s6-logo">
       <h1>FOLIO</h1>
       <div class="u" id="s6-u"></div>
     </div>
-    <div class="s6-sub" id="s6-sub">拾页 v0.3.0 · ANDROID &amp; WEB · OPEN SOURCE</div>
+    <div class="s6-sub" id="s6-sub">作岩居 v0.3.0 · 做研究 · ANDROID &amp; WEB</div>
     <div class="s6-url" id="s6-url">github.com/jackeyloveseven/folio</div>
     <div class="s6-foot">NOON UNDERSCORE EDITION · CLOUDFLARE R2 READY · MIT</div>
   </section>
@@ -1360,7 +1362,13 @@ def main() -> None:
     frames_dir.mkdir(parents=True, exist_ok=True)
     wav_path = tmp_dir / "audio.wav"
     html_path = tmp_dir / "scene.html"
-    html_path.write_text(SCENE_HTML, encoding="utf-8")
+    icon_src = ROOT / "docs" / "assets" / "icon-yanju.png"
+    scene_html = SCENE_HTML
+    if icon_src.exists():
+        import base64
+        b64 = base64.b64encode(icon_src.read_bytes()).decode("ascii")
+        scene_html = scene_html.replace("assets/icon-yanju.png", f"data:image/png;base64,{b64}")
+    html_path.write_text(scene_html, encoding="utf-8")
 
     try:
         print(f"[1/3] Synthesizing audio ({DURATION_S}s)...")

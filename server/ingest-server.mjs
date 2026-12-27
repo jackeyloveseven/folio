@@ -367,7 +367,7 @@ function buildCollectionExportHtml({ collectionName, collectionDescription, synt
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>${e(collectionName)} · Folio 拾页知识体系</title>
+<title>${e(collectionName)} · Folio 作岩居知识体系</title>
 <style>
   :root { --bg:#F9F7F2; --ink:#141210; --muted:#8A8379; --accent:#C45A3B; --line:#E5DED0; }
   * { box-sizing:border-box; }
@@ -395,7 +395,7 @@ function buildCollectionExportHtml({ collectionName, collectionDescription, synt
   @media (max-width:600px) { .wrap { padding:28px 16px 60px; } h1 { font-size:29px; } .docs li { flex-direction:column; gap:2px; } }
   @media print { body { background:#fff; } .card { break-inside:avoid; } }
 </style></head><body><div class="wrap">
-<header><div class="kicker">Folio · 拾页 / 知识体系导出</div>
+<header><div class="kicker">Folio · 作岩居 / 知识体系导出</div>
 <h1>${e(collectionName || '未命名板块')}</h1>
 <p class="desc">${e(collectionDescription || '')}</p>
 <p class="meta">生成于 ${e(now)} · 当前版本 ${e(synthesis?.version || '未提炼')} · 收录 ${docs.length} 篇 · 历史 ${versions.length} 版</p></header>
@@ -406,7 +406,7 @@ function buildCollectionExportHtml({ collectionName, collectionDescription, synt
 <div class="card"><h3>踩坑</h3>${asList(Array.isArray(synthesis?.pitfalls) ? synthesis.pitfalls.map(String) : [])}<h3 style="margin-top:16px">开放问题</h3>${asList(Array.isArray(synthesis?.openQuestions) ? synthesis.openQuestions.map(String) : [])}</div>
 <h2>版本历史（${versions.length}）</h2>${versionHtml || '<p class="muted">暂无留档版本</p>'}
 <h2>收录全文（${docs.length}）</h2><ul class="docs">${docsHtml || '<li class="muted">暂无收录</li>'}</ul>
-<footer>由 Folio · 拾页本地引擎导出 · 单文件静态页，链接指向原始收藏来源。</footer>
+<footer>由 Folio · 作岩居本地引擎导出 · 单文件静态页，链接指向原始收藏来源。</footer>
 </div></body></html>`;
 }
 
@@ -3405,7 +3405,7 @@ async function translateDocumentToBilingual(doc) {
           {
             role: 'system',
             content:
-              '你是 Folio 拾页的中文伴读助手。只依据用户选中的段落摘录与文档标题作答，用简体中文，务实、具体、少套话，' +
+              '你是 Folio 作岩居的中文伴读助手。只依据用户选中的段落摘录与文档标题作答，用简体中文，务实、具体、少套话，' +
               '优先给可操作的判断与检查法，不编造原文没有的数据。回答控制在 200–300 字，不要写开场白、小标题套话或客套结尾。',
           },
           {
@@ -3449,7 +3449,7 @@ async function translateDocumentToBilingual(doc) {
           {
             role: 'system',
             content:
-              '你是 Folio 拾页的知识体系提炼器。按「问题 → 改法 → 收益 → 新瓶颈」梳理技术演进脉络，' +
+              '你是 Folio 作岩居的知识体系提炼器。按「问题 → 改法 → 收益 → 新瓶颈」梳理技术演进脉络，' +
               '用简体中文，务实、具体、少 AI 套话，不编造未提供的论文结论或数字。' +
               '只输出一个严格 JSON 对象（不要 markdown 代码块、不要解释），格式为：' +
               '{"coreMentalModel":"...","pillars":[{"stageTag":"...","title":"...","summary":"...","keyPoints":["..."],"citedDocIds":["..."]}],' +

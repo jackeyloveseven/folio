@@ -1,4 +1,4 @@
-# Folio 拾页 · 浏览器收录插件（Chrome / Edge）
+# Folio 作岩居 · 浏览器收录插件（Chrome / Edge）
 
 在**已经登录**的小红书收藏夹、X Bookmarks、微信公众号文章页面里，把当前页的结构化正文与高清原图
 直接送进本地零依赖引擎（`server/ingest-server.mjs`），由引擎统一转成 Unified Block AST 并落盘。

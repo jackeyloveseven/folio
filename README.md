@@ -1,6 +1,6 @@
 <div align="center">
 
-# Folio · 拾页
+# Folio · 作岩居（谐音“做研究”）
 
 **`Noon Underscore` 极净报刊美学 × 高密度信息流的原生跨端 AI 知识聚合与阅读器**
 
@@ -17,7 +17,7 @@
 <br/>
 
 <a href="https://jackeyloveseven.github.io/folio/#cinema">
-  <img src="./docs/assets/folio-poster.jpg" alt="Folio · 拾页 1080p 产品概念短片预览" width="88%" />
+  <img src="./docs/assets/folio-poster.jpg" alt="Folio · 作岩居 1080p 产品概念短片预览" width="88%" />
 </a>
 
 <sub>▶ 点击上方封面观看 36 秒 1080p 原声概念短片与交互式「一秒洗版实验室」（本地视频文件：<code>docs/assets/folio-intro.mp4</code>）</sub>
@@ -131,7 +131,7 @@ flowchart TB
 前往 [**Releases 页面**](https://github.com/jackeyloveseven/folio/releases) 直接获取预构建双端发行版：
 
 - **Android 安卓端（`Folio-Android-*.apk`）**：已签名的独立原生 Release APK（内置完整 React Native 引擎与离线 JS Bundle），下载到手机直接安装即可使用，无需 Expo Go。
-- **Windows 电脑端（`Folio-Desktop-Windows-*.zip`）**：已内置生产构建前端与本地全平台抓取引擎，解压后双击 `Folio-无黑框启动.vbs`（或 `启动 Folio 拾页.bat`），将以独立无地址栏原生桌面窗口启动（仅需本机 Node.js 20+）。
+- **Windows 电脑端（`Folio-Desktop-Windows-*.zip`）**：已内置生产构建前端与本地全平台抓取引擎，解压后双击 `Folio-无黑框启动.vbs`（或 `启动 Folio 作岩居.bat`），将以独立无地址栏原生桌面窗口启动（仅需本机 Node.js 20+）。
 - **macOS / Linux 电脑端（`Folio-Desktop-macOS-Linux-*.tar.gz`）**：解压后运行 `bash start-folio.sh` 即可同源启动。
 
 ---

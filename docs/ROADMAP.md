@@ -1,4 +1,4 @@
-# Folio（拾页）分阶段迭代路线图
+# Folio（作岩居）分阶段迭代路线图
 
 ## Phase 1 · 高保真原生跨端原型（已完成）
 - [x] Expo SDK 58 + Expo Router Universal 架构搭建（Android 原生 + PC Web 同构）

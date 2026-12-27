@@ -129,7 +129,7 @@ export const AdaptiveShell: React.FC<AdaptiveShellProps> = ({ children }) => {
               Folio
             </Text>
             <Text style={[styles.brandSub, { color: theme.textMuted }]}>
-              拾页 · AI 暖纸专栏
+              作岩居 · 做研究
             </Text>
           </View>
         </View>
