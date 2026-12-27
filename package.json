@@ -33,6 +33,9 @@
     "publish-r2": "node scripts/publish-r2.mjs",
     "audit-docs": "node scripts/audit-docs.mjs",
     "enrich-x": "node scripts/enrich-x.mjs",
+    "xhs-crawl": "node scripts/xhs-crawl.mjs",
+    "xhs-transcribe": "node scripts/xhs-transcribe.mjs",
+    "xhs-video-gemini": "node scripts/xhs-video-gemini.mjs",
     "translate-bilingual": "node scripts/translate-bilingual.mjs",
     "lint": "expo lint"
   },

@@ -1135,7 +1135,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 18,
+    gap: 10,
   },
   focusedBlockWrap: {
     borderLeftWidth: 3,
@@ -1149,15 +1149,15 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   selectableTextBox: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    marginHorizontal: -8,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+    marginHorizontal: -6,
     borderRadius: 8,
   },
   bilingualBox: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    marginHorizontal: -10,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    marginHorizontal: -8,
     borderRadius: 10,
   },
   splitRow: {
@@ -1181,19 +1181,19 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
   headingWrap: {
-    marginTop: 18,
-    marginBottom: 2,
-    gap: 4,
+    marginTop: 12,
+    marginBottom: 0,
+    gap: 3,
   },
   h2: {
-    fontSize: 22,
-    fontWeight: '700',
-    lineHeight: 31,
-  },
-  h3: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '700',
     lineHeight: 26,
+  },
+  h3: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    lineHeight: 23,
   },
   h2En: {
     fontSize: 13.5,
@@ -1314,11 +1314,11 @@ const styles = StyleSheet.create({
   },
   quoteBox: {
     borderLeftWidth: 3,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 13,
     borderTopRightRadius: 10,
     borderBottomRightRadius: 10,
-    gap: 8,
+    gap: 6,
   },
   quoteAttr: {
     fontSize: 12.5,

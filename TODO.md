@@ -1,29 +1,33 @@
 # Folio（拾页）待办清单（TODO）
 
 > **更新时间**：2026-12-27 · 对应仓库版本 `v0.2.1`（`main`）  
-> **数据快照**（`npm run audit-docs` 实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/feed.json` 已同步（约 1.34 MB，桶用量 186.9 MB / 10 GB）。  
-> **分布**：`必备概念` 232 · `小想法新工具` 88 · `RL & Reward` 44 · `绘图` 42 · `前端` 31 · `OPD-LIKE` 22 · `可解释性` 22 · `美好地` 4 · `eat` 4 · `面经` 3 · `ai开发` 2。
+> **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/feed.json` 已同步（约 2.35 MB，桶用量 188.3 MB / 10 GB）。  
+> **小红书状态**：`xhsFullBody: 223`（完整正文 + 配图）· `xhsVideoCount: 217`（已归类视频笔记，待转写/协作阅读）· `xhsCardOnly: 3`（仅 0.7%，其中 1 篇原帖不可见、2 篇原帖本身仅标签+1图）；**0 篇正文截断**。  
+> **X / Twitter 状态**：49 篇中 **0 篇 `Show more` 截断**；复查发现 **1 篇长推（Thread）仅抓到首条（`1/8`）** 待补齐。  
+> **其他**：`englishWithoutBilingual: 6`（含部分需人工确认标题语种的条目）。
 
 ---
 
 ## 当前真相速览
 
-- **已修复**：X（Twitter）32 篇 `Show more` 截断与 2 篇 `Article` 退化标题已全部补全（`xShowMoreCount: 0`、`xDegenerateTitleCount: 0`）；英文文章中英双语对照已从 1 篇提升至 9 篇。
-- **未修复**：**小红书截断 / 卡片化问题尚未修复**。443 篇小红书里目前只有 `OPD-LIKE` 的 **9 篇**有完整正文 + 多图，其余 **434 篇**仍是列表页「封面图 + 标题 + 作者」快照；且它们是在 `123b1f3` 加标签前入库的，目前还没回填 `'仅卡片摘要'` 标签。
-- **其他核心短板**：阅读器还停留在「顶部多图画廊 + 底部文字墙」而非真正的图文混排；知识体系演进脉络目前是 6 个预置静态示范（未基于 494 篇真实语料生成、未同步到 R2）；整体 UI/UX 质感粗糙，需要系统性重构。
+- **已完成**：小红书非视频全量图文补抓已完成（99.3%，含零 AI 额度 CDP 爬虫 `scripts/xhs-crawl.mjs`）；默认收藏已拆分为新专辑 `随想与经验`（`col-reflections`）；X 的 32 篇 `Show more` 截断已补全；已落地 X 风格紧凑布局与冷启动/切换动画。
+- **待推进**：X 有 1 篇 `1/8` 线程待补全；小红书 217 篇视频笔记待接入转写或 NotebookLM / Gemini App 协作阅读流；10 篇正文极短但含 2–16 张图的纯图集/PPT 帖需靠 OCR + 图文混排释放信息；知识体系演进脉络尚未用全量真实语料批量生成并同步到 R2。
 
 ---
 
 ## P0 · 内容完整度与抓取补全
 
-### 1. 小红书 434 篇「仅卡片摘要」笔记补全正文与多图
-- **现状与根因**：快速连点详情弹窗会触发小红书风控验证码（`BOT_CHECK_DETECTED`），因此前期全量收录采用了低风险的列表页滚动快照方案，仅拿到 1 张缩略图 + 标题 + 作者；`OPD-LIKE` 中的 10 篇笔记里已有 9 篇拿到完整正文 + 图集，视频笔记（`.xgplayer video` MSE 流）仍仅封面。
-- **待办**：
-  - [ ] 写一个回填脚本或扩展逻辑：先给现有 434 篇 `fullText <= title + 15 && imgCount <= 1` 的小红书条目补打 `'仅卡片摘要'` 标签（对齐 `123b1f3` 的 `ingestClip` 新规则）。
-  - [ ] 按专辑做**低频温和批次补全**（走已登录浏览器 / `extension/content.js` 同源抓取，遇到验证码立即暂停交给人工处理，绝不绕过）：优先补齐高价值学习专辑（`RL & Reward` / `可解释性` / `必备概念` / `小想法新工具` / `绘图` / `前端` / `ai开发` / `面经`）。
-  - [ ] 笔记升级为完整正文 + 1–9 张高清原图后，自动移除 `'仅卡片摘要'` 标签。
-- **涉及文件**：`extension/content.js`、`server/ingest-server.mjs`、`scripts/audit-docs.mjs`
-- **验收标准**：`npm run audit-docs` 中 `xhsCardOnly` 从 `434` 显著下降（视频笔记单独归类或标记为视频封面）；抽查各专辑笔记能看到完整正文与多图。
+### 1. 小红书非视频笔记补全正文与多图（已完成 ✅，仅剩 3 篇残余）
+- **现状与结果**：已通过低频温和批次补抓 + 零 AI 额度 CDP 脚本 `scripts/xhs-crawl.mjs` 完成全部非视频补全；`xhsFullBody: 223`、`xhsVideoCount: 217`、`xhsCardOnly: 3`（0.7%），**0 篇正文截断、0 篇缺图**。
+- **残余说明**：
+  - [x] 给仅卡片摘要的小红书条目补打 `'仅卡片摘要'` 标签，升级为完整正文后自动移除。
+  - [x] 完成全部学习专辑与 `随想与经验`（`col-reflections`）的非视频低频补抓。
+  - [ ] 仅剩 3 篇残余：`6b2269a3000000001300433f`（原帖不可见/失效）、`6add9870000000002a0323cf` 与 `6ac6db380000000018029381`（原帖本身仅标签+1图）。
+  - [ ] **10 篇纯图集/PPT 帖**（如《一篇文章读懂文生图模型发展路线》16 图、《从 Flow-GRPO 到直接优化》15 图等）正文抓取完整但文字在图内，待通过 P1 的 OCR + 图文混排释放信息。
+- **补充 · X 单篇 `1/8` 线程待补齐**：
+  - [ ] `Want more stable RL training and higher...`（`https://x.com/Haojun_Zhao14/status/2133241557436482011`）目前仅抓到首条（`🧵 1/8`），待用 `enrich-x` 或单独补全其余 7 条。
+- **涉及文件**：`scripts/xhs-crawl.mjs`、`scripts/apply-xhs-batch.mjs`、`scripts/enrich-x.mjs`、`scripts/audit-docs.mjs`
+- **验收标准**：`npm run audit-docs` 中 `xhsCardOnly` 维持 ≤3 且该 X 线程补全为完整多条 `thread_step`。
 
 ### 2. 剩余 3 篇英文长文双语翻译 + 分批断点续传
 - **现状与根因**：`translateDocumentToBilingual` 目前只在一整篇全部翻译完后才落盘，遇长文调用 `codearts/deepseek-v4.1-flash-1017` 超时（>45s）会整篇失败回滚；`clinepass/cline-pass/deepseek-v4.1-flash` 在 Magpie 网关当前为关闭状态（HTTP 404）。
@@ -108,6 +112,7 @@
 
 > **用户反馈重点**：当前 App 整体观感偏粗糙，缺乏精致出版物 / 杂志级设计感。后续可结合设计稿或参考 App（Readwise Reader / Substack / Claude）逐页精修。
 
+- [x] **第一阶段 · 紧凑 X 风格布局与启动/切换动画**：默认排版切为无衬线紧凑节奏（`sans` / `15px` / `1.52`），收敛信息流卡片与阅读器间距；新增轻量 `LaunchSplash` 启动入场动画、`Stack` 平滑右滑过渡与 `Tabs` 淡入淡出切换。
 - [ ] **统一设计 Token 与排版节奏**：收敛 `src/theme/tokens.ts` 中的字阶、行高、留白、圆角与阴影体系；统一封面图宽高比（避免拉伸/裁切生硬）；补齐图片加载骨架屏与裂图优雅占位。
 - [ ] **首页与知识库降噪**：优化卡片信息密度（标题、来源徽章、摘要行数、专辑标签层级清晰）；删减多余诊断横幅；增加「隐藏待补全（仅卡片摘要）」与按来源/双语/已读状态的一键筛选。
 - [ ] **来源与设置页瘦身**：默认折叠引擎诊断、日志与高级调试参数；把高频操作（R2 热同步、检查 App 更新、平台一键同步）收束成清爽的主操作区。
@@ -121,7 +126,7 @@
 
 - [ ] **Android 系统分享接收（`expo-share-intent`）**：在小红书 / 微信 / X 里点系统「分享 → Folio」静默入库。
 - [ ] **正式发布签名与 CI 自动构建**：用专用 release keystore 替换当前的 `debug.keystore`；配置 GitHub Actions 或 EAS Build 自动打包并挂载 Release（解决本机 Windows 260 字符路径 workaround 依赖）。
-- [ ] **视频内容精读支持**：基于 `mediaType: 'video'` / `videoMeta`，支持 B站 / YouTube / 小红书视频导入，自动提取字幕/转写 + 关键帧截图，按章节重排为图文精读版与时间戳回看。
+- [ ] **视频内容精读支持（含 NotebookLM / Gemini App 协作流）**：基于 `mediaType: 'video'` / `videoMeta`（已归类 217 篇小红书视频），预留三轨路径：① 本地 `ffmpeg` + `whisper-ctranslate2`（`scripts/xhs-transcribe.mjs`）；② **导出待读视频 URL/清单给 NotebookLM 或 Gemini App 阅读总结，再按固定 JSON/Markdown 模板一键回灌入 `documents.json` 并热更新到 R2**；③ 精选高价值视频本地 `.mp4` 精读。
 - [ ] **微信收藏批量导出方案**：确定手机端微信历史收藏链接的低摩擦导入路径（如 WeWe-RSS / 转发到文件传输助手批量提取）。
 - [ ] **可复用的质量回归检查**：将 `npm run audit-docs`、R2 大小预检与构建烟测固化到发布检查清单（参见 [INGEST_QUALITY_SOP.md](./docs/INGEST_QUALITY_SOP.md)）。
 
@@ -130,6 +135,8 @@
 ## 相关文档
 
 - [README.md](./README.md) · 项目概览与快速启动
+- [docs/VISION.md](./docs/VISION.md) · 产品思想、设计哲学与模型换代升级蓝图
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) · 架构设计与数据流
+- [docs/scraping.md](./docs/scraping.md) · 零 AI 额度抓取与视频转写 SOP
 - [docs/INGEST_QUALITY_SOP.md](./docs/INGEST_QUALITY_SOP.md) · 抓取质量审查与自动化补全 SOP
 - [docs/ROADMAP.md](./docs/ROADMAP.md) · 历史里程碑记录

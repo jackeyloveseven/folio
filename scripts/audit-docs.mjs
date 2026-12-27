@@ -29,11 +29,18 @@ const report = {
   incompleteXhsPercent: 0,
   taggedIncompleteNow: 0,
   duplicateUrls: 0,
+  trailingWhitespaceCount: 0,
+  danglingPunctCount: 0,
+  noTerminalPunctCount: 0,
+  noTerminalBySource: {},
 };
 
 const seenUrls = new Set();
 const showMoreSamples = [];
 const englishSamples = [];
+const danglingSamples = [];
+const goodEndRe = /[。！？.!?~～”"'」』）》】）)\]}✨🔥💡👍❤️🎉🤔👇🚀]$/;
+const badPunctRe = /[，,、：:；;（(\[【《「『\-—]$/;
 
 for (const d of docs) {
   report.bySource[d.source] = (report.bySource[d.source] || 0) + 1;
@@ -86,6 +93,52 @@ for (const d of docs) {
     report.englishWithoutBilingual += 1;
     englishSamples.push(`${d.source}: ${d.title.slice(0, 42)}`);
   }
+
+  if (d.mediaType !== 'video') {
+    const textBlocks = blocks.filter((b) =>
+      ['paragraph', 'heading', 'quote', 'thread_step', 'bilingual', 'callout', 'code'].includes(b.type)
+    );
+    if (textBlocks.length > 0) {
+      const lastB = textBlocks[textBlocks.length - 1];
+      const rawLast =
+        lastB.type === 'bilingual'
+          ? lastB.zh || lastB.en || ''
+          : lastB.type === 'callout'
+            ? (lastB.items || []).slice(-1)[0] || ''
+            : lastB.type === 'code'
+              ? lastB.code || ''
+              : lastB.text || '';
+      if (/\s+$/.test(rawLast)) report.trailingWhitespaceCount += 1;
+
+      const allLines = textBlocks
+        .map((b) => {
+          if (b.type === 'bilingual') return b.zh || b.en || '';
+          if (b.type === 'callout') return (b.items || []).join('\n');
+          if (b.type === 'code') return '[CODE_BLOCK]';
+          return b.text || '';
+        })
+        .join('\n')
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const proseLines = [...allLines];
+      while (proseLines.length > 0 && /^(#[^\s#]+\s*)+$/.test(proseLines[proseLines.length - 1])) {
+        proseLines.pop();
+      }
+      const lastProse = (proseLines[proseLines.length - 1] || '')
+        .replace(/(\s*#[^\s#]+)+$/g, '')
+        .trim();
+      if (lastProse && lastProse !== '[CODE_BLOCK]' && !/https?:\/\/\S+$/.test(lastProse)) {
+        if (badPunctRe.test(lastProse)) {
+          report.danglingPunctCount += 1;
+          danglingSamples.push(`${d.source}: ${String(d.title || '').slice(0, 32)} | 结尾: ${lastProse.slice(-30)}`);
+        } else if (!goodEndRe.test(lastProse)) {
+          report.noTerminalPunctCount += 1;
+          report.noTerminalBySource[d.source] = (report.noTerminalBySource[d.source] || 0) + 1;
+        }
+      }
+    }
+  }
 }
 
 const xhsTotal = report.bySource.xiaohongshu || 0;
@@ -105,4 +158,8 @@ if (showMoreSamples.length > 0) {
 if (englishSamples.length > 0) {
   console.log('--- 未翻译英文文章 ---');
   englishSamples.forEach((s) => console.log(' ', s));
+}
+if (danglingSamples.length > 0) {
+  console.log('--- 悬空标点/疑似截断样本 ---');
+  danglingSamples.forEach((s) => console.log(' ', s));
 }

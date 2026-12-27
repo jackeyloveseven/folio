@@ -123,7 +123,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           <Text
             style={[
               styles.featuredTitle,
-              { color: theme.text, fontFamily: FONTS.serif },
+              { color: theme.text, fontFamily: FONTS.sans },
             ]}
             numberOfLines={3}
           >
@@ -239,7 +239,7 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           <Text
             style={[
               styles.editorialTitle,
-              { color: theme.text, fontFamily: FONTS.serif },
+              { color: theme.text, fontFamily: FONTS.sans },
             ]}
             numberOfLines={2}
           >
@@ -335,9 +335,9 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
 const styles = StyleSheet.create({
   featuredCard: {
     borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 14,
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   featuredArtWrap: {
     width: '100%',
@@ -345,7 +345,7 @@ const styles = StyleSheet.create({
   },
   featuredImage: {
     width: '100%',
-    aspectRatio: 16 / 8.5,
+    aspectRatio: 16 / 9,
   },
   featuredBadgeOverlay: {
     position: 'absolute',
@@ -365,26 +365,26 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
   },
   featuredBody: {
-    padding: 18,
-    gap: 8,
+    padding: 13,
+    gap: 6,
   },
   featuredTitle: {
-    fontSize: 21,
+    fontSize: 18,
     fontWeight: '700',
-    lineHeight: 29,
-    letterSpacing: -0.35,
+    lineHeight: 24,
+    letterSpacing: -0.25,
   },
   featuredSubtitle: {
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 13,
+    lineHeight: 18.5,
   },
   featuredFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderTopWidth: 1,
-    paddingTop: 12,
-    marginTop: 4,
+    paddingTop: 9,
+    marginTop: 2,
     gap: 10,
   },
   readAction: {
@@ -403,8 +403,8 @@ const styles = StyleSheet.create({
   },
   editorialRow: {
     borderBottomWidth: 1,
-    paddingVertical: 18,
-    paddingHorizontal: 2,
+    paddingVertical: 11,
+    paddingHorizontal: 0,
   },
   metaRow: {
     flexDirection: 'row',
@@ -434,37 +434,37 @@ const styles = StyleSheet.create({
   },
   bodyRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
+    alignItems: 'flex-start',
+    gap: 12,
   },
   textCol: {
     flex: 1,
-    gap: 6,
+    gap: 3.5,
   },
   editorialTitle: {
-    fontSize: 17.5,
+    fontSize: 15.5,
     fontWeight: '700',
-    lineHeight: 24.5,
-    letterSpacing: -0.25,
+    lineHeight: 21.5,
+    letterSpacing: -0.15,
   },
   subtitle: {
     fontSize: 13,
-    lineHeight: 19.5,
+    lineHeight: 18.5,
   },
   thumbWrap: {
-    width: 86,
+    width: 74,
   },
   coverImage: {
     width: '100%',
     aspectRatio: 1,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
   },
   footerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 3,
+    marginTop: 2,
     gap: 8,
   },
   footerLine: {

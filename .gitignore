@@ -40,12 +40,9 @@ yarn-error.*
 /ios
 /android
 
-# local personal ingested articles & temp test files
-server/data/*.json
+# local personal ingested articles, browser profile, crawl caches & temp test files
+server/data/
 server/_smoke_test.mjs
-
-# local image proxy cache
-server/data/image-cache/
 
 # local backups & archived temp test artifacts
 backups/

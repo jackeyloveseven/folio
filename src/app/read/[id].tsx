@@ -1188,23 +1188,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   articleContent: {
-    paddingHorizontal: 18,
-    paddingTop: 18,
-    paddingBottom: 110,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 96,
     alignItems: 'center',
   },
   desktopArticleContent: {
-    paddingHorizontal: 40,
-    paddingTop: 32,
-    paddingBottom: 92,
+    paddingHorizontal: 32,
+    paddingTop: 24,
+    paddingBottom: 80,
   },
   articleColumn: {
     width: '100%',
     maxWidth: 680,
-    gap: 20,
+    gap: 12,
   },
   masthead: {
-    gap: 11,
+    gap: 7,
   },
   sourceRow: {
     flexDirection: 'row',
@@ -1233,13 +1233,13 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   title: {
-    fontSize: 28,
+    fontSize: 22,
     fontWeight: '700',
-    lineHeight: 38,
+    lineHeight: 30,
   },
   subtitle: {
-    fontSize: 15.5,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 20,
   },
   bylineRow: {
     flexDirection: 'row',

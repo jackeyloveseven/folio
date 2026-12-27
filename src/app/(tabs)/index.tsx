@@ -106,7 +106,7 @@ export default function TodayFeedScreen() {
               <Text
                 style={[
                   styles.mastheadTitle,
-                  { color: theme.text, fontFamily: FONTS.serif },
+                  { color: theme.text, fontFamily: FONTS.sans },
                 ]}
               >
                 今日轻读
@@ -444,9 +444,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 38,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 28,
     alignItems: 'center',
   },
   desktopScrollContent: {
@@ -457,7 +457,7 @@ const styles = StyleSheet.create({
   column: {
     width: '100%',
     maxWidth: 720,
-    gap: 12,
+    gap: 8,
   },
   mastheadRow: {
     flexDirection: 'row',
@@ -466,9 +466,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   mastheadTitle: {
-    fontSize: 27,
+    fontSize: 22,
     fontWeight: '700',
-    lineHeight: 34,
+    lineHeight: 28,
   },
   mastheadMeta: {
     fontSize: 12.5,
@@ -513,11 +513,11 @@ const styles = StyleSheet.create({
   scopeTabsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 22,
+    gap: 18,
   },
   scopeTab: {
-    paddingTop: 6,
-    paddingBottom: 10,
+    paddingTop: 4,
+    paddingBottom: 8,
     position: 'relative',
   },
   scopeTabText: {
@@ -561,8 +561,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   feedList: {
-    gap: 14,
-    marginTop: 4,
+    gap: 10,
+    marginTop: 2,
   },
   editorialFeedList: {
     gap: 0,

@@ -123,9 +123,9 @@ interface AppContextValue {
 
 const DEFAULT_PREFS: ReaderPreferences = {
   themeId: 'paper',
-  fontStyle: 'serif',
-  fontSize: 17,
-  lineHeightScale: 1.78,
+  fontStyle: 'sans',
+  fontSize: 15,
+  lineHeightScale: 1.52,
   bilingualMode: 'bilingual',
 };
 
