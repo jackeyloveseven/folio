@@ -2,7 +2,7 @@
 
 # Folio · 拾页
 
-**Claude 暖纸质感 × Substack 专栏节奏的原生跨端 AI 知识聚合与阅读器**
+**`Noon Underscore` 极净报刊美学 × 高密度信息流的原生跨端 AI 知识聚合与阅读器**
 
 把分散在小红书收藏夹、X Bookmarks、微信转发公众号、网页博客与 arXiv 论文里的碎片链接，  
 彻底提取全文与配图，重构为**真正看得进去**的原生专栏，并按专辑沉淀为连续演进的个人知识体系。
@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0%20Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node 22 Zero-Dep](https://img.shields.io/badge/Ingest%20Engine-Node%2022%20Zero--Dep-4B7A57?style=flat-square)](./server/ingest-server.mjs)
 
-[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [下载双端发行版（Releases）](https://github.com/jackeyloveseven/folio/releases) · [观看 1080p 产品短片](https://jackeyloveseven.github.io/folio/#cinema) · [系统架构](./docs/ARCHITECTURE.md) · [本地 API 参考](./docs/API.md) · [PC 端知识提炼 Skill 规范](./docs/KNOWLEDGE_SYNTHESIS_SKILL.md) · [迭代路线图](./docs/ROADMAP.md)
+[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [下载双端发行版（Releases）](https://github.com/jackeyloveseven/folio/releases) · [视觉设计规范](./DESIGN.md) · [产品思想蓝图](./docs/VISION.md) · [待办清单](./TODO.md) · [系统架构](./docs/ARCHITECTURE.md) · [本地 API 参考](./docs/API.md) · [迭代路线图](./docs/ROADMAP.md)
 
 <br/>
 
@@ -45,7 +45,17 @@
 - 基于 **Expo SDK 58 + Expo Router + React Native Universal**，同一套代码编译为 **Android 原生 App** 与 **PC 桌面端 Web**。
 - 自建原生内容块排版引擎（**Unified Block AST**），支持 `hero_gallery`（手指横滑多图画廊 + Lightbox）、`thread_step`（X 长推融合流）、`bilingual`（手机逐段对照 / PC 50/50 左右分栏）、`figure`、`code`、`formula`、`key_table`、`quote`、`callout`。
 
-### 2. Claude 暖纸感 × Substack × X 三层渐进披露架构
+### 2. `Noon Underscore` 商业级视觉与多布局设置（`v0.3.0`）
+- 锁定 [DESIGN.md](./DESIGN.md) 视觉系统（基于 Stringers `Noon Underscore`）：**白纸 (`#FFFFFF`) / 骨色 (`#F4F1EA`) / 曜石 (`#0B0B0D`)** 三套主题，重字重无衬线标题 + 标志性方头电光蓝下划线（`FOLIO▁`）+ `DottedRule` 点状分割线 + 直角摄影缩略图与切角 eyebrow。
+- **独立设置页（`src/app/settings.tsx`）与 3 种信息流布局实时切换**：
+  - **报纸精编**：头条大图 + 右侧 `92×72` 直角缩略图 + 点状分割线。
+  - **X 紧凑流**：更紧密纵向节奏 + 右侧 `64×52` 小方图，一屏扫读更多条。
+  - **纯文速览**：隐藏缩略图，仅留来源/主题/状态微行与标题。
+  - 同时支持头条大图开关、隐藏未完整卡片、仅看真实收录、主题/字体/字号/行距/双语模式、冷启动入场动画开关、R2 一键热同步与 GitHub Releases 检查更新。
+- **Cloudflare R2 热更新 + GitHub Actions 自动发版**：日常文章/翻译/脉络同步走 `https://img.jackeylove.me/folio/feed.json`（无需重装 APK）；推送 `v*` tag 自动通过 `.github/workflows/release-apk.yml` 云端编译并挂载 `Folio-Android-v*.apk` 到 GitHub Releases。
+- **零 AI 额度采集与严苛审查**：小红书非视频笔记通过 `scripts/xhs-crawl.mjs`（本地 Edge CDP 直读 `__INITIAL_STATE__`）低频补抓；`npm run audit-docs` 支持截断、`Show more`、悬空标点、尾随空白与双语覆盖率全量检查。
+
+### 3. 三层渐进披露阅读体验（历史设计基线）
 拒绝把所有筛选、标签、教程和工具按钮平铺在第一屏，整站按 **L1 → L2 → L3** 严格分层：
 - **L1 静态阅读面（UI/UX Pro Max 2.0 刊物美学）**：极简报头、X/Substack 下划线视角切换（`精选 / 待读 / 已消化`）；首条文章呈现「头条画报封面卡」（极简纯矢量抽象艺术封面 `EditorialArtwork` + 半透明主题微标 + 衬线大标题 + 阅读进度），其余次条全端采用极净无盒发丝分割 `Editorial` 社论流（6.5px 语义色点 + 1:1 矢量缩略图，彻底告别缩微蚂蚁字与重盒堆叠）；桌面左栏采用精致 `BookMarked` 矢量徽章与 Apple/Claude 一体式 Segmented Control 主题滑块；知识体系采用柔和纸面投影的双列精装书脊卡。
 - **L2 上下文浮层**：正文滚过主标题后顶栏静静浮现短标题；移动端悬浮底部 **Reading Dock**（下滑淡隐 / 上滑回弹，拇指区直达目录、双语与问 Claude）；轻触任意段落浮现高亮/批注/问 Claude 胶囊条；段落内联批注默认收敛为 1 行微标，点击按需展开；X Thread 以左细竖线连贯呈现，Lightbox 支持多图左右翻页与点背板关闭。

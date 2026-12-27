@@ -1,17 +1,18 @@
 # Folio（拾页）待办清单（TODO）
 
-> **更新时间**：2026-12-27 · 对应仓库版本 `v0.2.1`（`main`）  
-> **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/feed.json` 已同步（约 2.35 MB，桶用量 188.3 MB / 10 GB）。  
-> **小红书状态**：`xhsFullBody: 223`（完整正文 + 配图）· `xhsVideoCount: 217`（已归类视频笔记，待转写/协作阅读）· `xhsCardOnly: 3`（仅 0.7%，其中 1 篇原帖不可见、2 篇原帖本身仅标签+1图）；**0 篇正文截断**。  
+> **更新时间**：2026-12-27 · 对应仓库版本 `v0.3.0`（`main`）  
+> **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/feed.json` 已同步（约 2.35 MB，桶用量 188.4 MB / 10 GB）。  
+> **小红书状态**：`xhsFullBody: 223`（完整正文 + 配图）· `xhsVideoCount: 217`（已归类视频笔记，待转写/协作阅读）· `xhsCardOnly: 3`（仅 0.7%，其中 1 篇原帖不可见、2 篇原帖本身仅标签+1图）；**0 篇正文截断**；`trailingWhitespaceCount: 0`。  
 > **X / Twitter 状态**：49 篇中 **0 篇 `Show more` 截断**；复查发现 **1 篇长推（Thread）仅抓到首条（`1/8`）** 待补齐。  
+> **结尾质量审查**：`danglingPunctCount: 2`（高风险悬空标点：`谷歌发现一种叫做"元认知错误"的模型缺陷！` 结尾 `；`、`Flow-GRPO` 结尾 `:`）；`noTerminalPunctCount: 84`（`xhs: 74` / `x: 10`，多为链接/emoji/短句）。  
 > **其他**：`englishWithoutBilingual: 6`（含部分需人工确认标题语种的条目）。
 
 ---
 
 ## 当前真相速览
 
-- **已完成**：小红书非视频全量图文补抓已完成（99.3%，含零 AI 额度 CDP 爬虫 `scripts/xhs-crawl.mjs`）；默认收藏已拆分为新专辑 `随想与经验`（`col-reflections`）；X 的 32 篇 `Show more` 截断已补全；已落地 X 风格紧凑布局与冷启动/切换动画。
-- **待推进**：X 有 1 篇 `1/8` 线程待补全；小红书 217 篇视频笔记待接入转写或 NotebookLM / Gemini App 协作阅读流；10 篇正文极短但含 2–16 张图的纯图集/PPT 帖需靠 OCR + 图文混排释放信息；知识体系演进脉络尚未用全量真实语料批量生成并同步到 R2。
+- **已完成**：小红书非视频全量图文补抓（99.3%，含零 AI 额度 CDP 爬虫 `scripts/xhs-crawl.mjs`）；默认收藏拆分为新专辑 `随想与经验`（`col-reflections`）；X 32 篇 `Show more` 截断补全；**`v0.3.0` 完成 `Noon Underscore`（`DESIGN.md`）全站视觉重塑、`LaunchSplash` 冷启动动画、独立设置页（`src/app/settings.tsx`）与 3 种信息流布局（报纸精编 / X 紧凑流 / 纯文速览），并接入 GitHub Actions 自动打包发布 APK**。
+- **待推进**：X 有 1 篇 `1/8` 线程与上述 2 篇悬空标点样本待复查补齐；小红书 217 篇视频笔记待接入专用解析/转写流；10 篇正文极短但含 2–16 张图的纯图集/PPT 帖需靠 OCR + 图文混排释放信息；知识体系演进脉络尚未用全量真实语料批量生成并同步到 R2。
 
 ---
 
@@ -24,8 +25,10 @@
   - [x] 完成全部学习专辑与 `随想与经验`（`col-reflections`）的非视频低频补抓。
   - [ ] 仅剩 3 篇残余：`6b2269a3000000001300433f`（原帖不可见/失效）、`6add9870000000002a0323cf` 与 `6ac6db380000000018029381`（原帖本身仅标签+1图）。
   - [ ] **10 篇纯图集/PPT 帖**（如《一篇文章读懂文生图模型发展路线》16 图、《从 Flow-GRPO 到直接优化》15 图等）正文抓取完整但文字在图内，待通过 P1 的 OCR + 图文混排释放信息。
-- **补充 · X 单篇 `1/8` 线程待补齐**：
+- **补充 · X 单篇 `1/8` 线程与 2 篇悬空标点待复查**：
   - [ ] `Want more stable RL training and higher...`（`https://x.com/Haojun_Zhao14/status/2133241557436482011`）目前仅抓到首条（`🧵 1/8`），待用 `enrich-x` 或单独补全其余 7 条。
+  - [ ] `xiaohongshu`：《谷歌发现一种叫做"元认知错误"的模型缺陷！》末尾停在分号 `；`。
+  - [ ] `arxiv`：《Flow-GRPO: Training Flow Matching Models》末尾停在冒号 `:`（`For rectified flow, Eq. 7 is specified as:`）。
 - **涉及文件**：`scripts/xhs-crawl.mjs`、`scripts/apply-xhs-batch.mjs`、`scripts/enrich-x.mjs`、`scripts/audit-docs.mjs`
 - **验收标准**：`npm run audit-docs` 中 `xhsCardOnly` 维持 ≤3 且该 X 线程补全为完整多条 `thread_step`。
 
@@ -113,7 +116,7 @@
 > **用户反馈重点**：当前 App 整体观感偏粗糙，缺乏精致出版物 / 杂志级设计感。后续可结合设计稿或参考 App（Readwise Reader / Substack / Claude）逐页精修。
 
 - [x] **第一阶段 · 紧凑 X 风格布局与启动/切换动画**：默认排版切为无衬线紧凑节奏（`sans` / `15px` / `1.52`），收敛信息流卡片与阅读器间距；新增轻量 `LaunchSplash` 启动入场动画、`Stack` 平滑右滑过渡与 `Tabs` 淡入淡出切换。
-- [ ] **统一设计 Token 与排版节奏**：收敛 `src/theme/tokens.ts` 中的字阶、行高、留白、圆角与阴影体系；统一封面图宽高比（避免拉伸/裁切生硬）；补齐图片加载骨架屏与裂图优雅占位。
+- [x] **第二阶段 · `Noon Underscore` 商业级视觉重塑与独立设置页（`v0.3.0`）**：锁定 `DESIGN.md`（白纸 `#FFFFFF` / 骨色 `#F4F1EA` / 曜石 `#0B0B0D` + 电光蓝标点下划线），新增 `EditorialRules.tsx` 视觉原语、重构 `ArticleCard.tsx` / `index.tsx` / `read/[id].tsx` / Tab 底栏，新增 `src/app/settings.tsx` 支持 3 种信息流布局实时切换（报纸精编 / X 紧凑流 / 纯文速览）与完整外观/同步/更新设置，并隐藏手机端已有云端内容时的“本地引擎未连接”干扰条。
 - [ ] **首页与知识库降噪**：优化卡片信息密度（标题、来源徽章、摘要行数、专辑标签层级清晰）；删减多余诊断横幅；增加「隐藏待补全（仅卡片摘要）」与按来源/双语/已读状态的一键筛选。
 - [ ] **来源与设置页瘦身**：默认折叠引擎诊断、日志与高级调试参数；把高频操作（R2 热同步、检查 App 更新、平台一键同步）收束成清爽的主操作区。
 - [ ] **阅读器与暗色模式精修**：重新调校暖纸 / 羊皮 / 暖炭夜读三套主题的对比度与赤陶强调色克制感；打磨双语对照（手机端上下切换 / PC 端左右分栏）、Reading Dock 手势、字体排版实时预览与 Lightbox 交互手感。
@@ -125,7 +128,8 @@
 ## P4 · 长期能力与工程发布
 
 - [ ] **Android 系统分享接收（`expo-share-intent`）**：在小红书 / 微信 / X 里点系统「分享 → Folio」静默入库。
-- [ ] **正式发布签名与 CI 自动构建**：用专用 release keystore 替换当前的 `debug.keystore`；配置 GitHub Actions 或 EAS Build 自动打包并挂载 Release（解决本机 Windows 260 字符路径 workaround 依赖）。
+- [x] **GitHub Actions 全自动打包并挂载 Release**：已配置 `.github/workflows/release-apk.yml`，推送 `v*` tag 或手动触发即可在云端自动编译 `Folio-Android-v*.apk` 并发布至 GitHub Releases。
+- [ ] **正式发布签名替换**：后续可将默认签名替换为专用 release keystore（配置在 GitHub Secrets）。
 - [ ] **视频内容精读支持（含 NotebookLM / Gemini App 协作流）**：基于 `mediaType: 'video'` / `videoMeta`（已归类 217 篇小红书视频），预留三轨路径：① 本地 `ffmpeg` + `whisper-ctranslate2`（`scripts/xhs-transcribe.mjs`）；② **导出待读视频 URL/清单给 NotebookLM 或 Gemini App 阅读总结，再按固定 JSON/Markdown 模板一键回灌入 `documents.json` 并热更新到 R2**；③ 精选高价值视频本地 `.mp4` 精读。
 - [ ] **微信收藏批量导出方案**：确定手机端微信历史收藏链接的低摩擦导入路径（如 WeWe-RSS / 转发到文件传输助手批量提取）。
 - [ ] **可复用的质量回归检查**：将 `npm run audit-docs`、R2 大小预检与构建烟测固化到发布检查清单（参见 [INGEST_QUALITY_SOP.md](./docs/INGEST_QUALITY_SOP.md)）。
@@ -135,6 +139,7 @@
 ## 相关文档
 
 - [README.md](./README.md) · 项目概览与快速启动
+- [DESIGN.md](./DESIGN.md) · `Noon Underscore` 视觉设计系统规范
 - [docs/VISION.md](./docs/VISION.md) · 产品思想、设计哲学与模型换代升级蓝图
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) · 架构设计与数据流
 - [docs/scraping.md](./docs/scraping.md) · 零 AI 额度抓取与视频转写 SOP
