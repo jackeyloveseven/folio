@@ -62,7 +62,7 @@ export default function SourcesScreen() {
   const [activeTab, setActiveTab] = useState<SourcesTab>('channels');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudMsg, setCloudMsg] = useState<string | null>(null);
-  const appVersion = Constants.expoConfig?.version || '0.2.1';
+  const appVersion = Constants.expoConfig?.version || '0.3.0';
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [releaseInfo, setReleaseInfo] = useState<AppReleaseCheck | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { ArrowUpRight, Check } from 'lucide-react-native';
-import { KnowledgeDocument } from '@/domain/types';
+import { FeedLayoutMode, KnowledgeDocument } from '@/domain/types';
 import { EditorialArtwork } from '@/components/illustrations/EditorialArtwork';
 import { DottedRule } from '@/components/ui/EditorialRules';
 import { SpringPressable } from '@/components/ui/SpringPressable';
@@ -14,6 +14,8 @@ interface ArticleCardProps {
   featured?: boolean;
   /** 报纸级点状分割信息流（默认 true） */
   editorial?: boolean;
+  /** 信息流布局模式：报纸精编 / X 紧凑流 / 纯文速览 */
+  layoutMode?: FeedLayoutMode;
   onPress: () => void;
 }
 
@@ -29,8 +31,11 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
   theme,
   featured = false,
   editorial = true,
+  layoutMode = 'editorial',
   onPress,
 }) => {
+  const isCompact = layoutMode === 'compact';
+  const isMinimal = layoutMode === 'minimal';
   const sourceMeta = SOURCE_META[doc.source];
   const isVideo =
     doc.mediaType === 'video' || (doc.tags || []).includes('视频笔记');
@@ -192,9 +197,9 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             ]
       }
     >
-      <View style={styles.editorialRow}>
-        <View style={styles.bodyRow}>
-          <View style={styles.textCol}>
+      <View style={[styles.editorialRow, isCompact && styles.compactRow, isMinimal && styles.minimalRow]}>
+        <View style={[styles.bodyRow, isCompact && { gap: 10 }]}>
+          <View style={[styles.textCol, (isCompact || isMinimal) && { gap: 3 }]}>
             {/* 极克制 eyebrow 行 */}
             <View style={styles.metaRow}>
               <View
@@ -224,6 +229,8 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             <Text
               style={[
                 styles.editorialTitle,
+                isCompact && styles.compactTitle,
+                isMinimal && styles.minimalTitle,
                 { color: theme.text, fontFamily: FONTS.sans },
               ]}
               numberOfLines={2}
@@ -269,26 +276,29 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
             </View>
           </View>
 
-          {/* 右侧顶部对齐：直角纯摄影/插画缩略图 */}
-          <View style={styles.thumbWrap}>
-            {doc.coverImageUrl ? (
-              <Image
-                source={{ uri: doc.coverImageUrl }}
-                style={[
-                  styles.coverImage,
-                  { backgroundColor: theme.surfaceMuted },
-                ]}
-                resizeMode="cover"
-              />
-            ) : (
-              <EditorialArtwork
-                figureKey={doc.coverFigureKey}
-                theme={theme}
-                aspectRatio={92 / 72}
-                borderRadius={0}
-              />
-            )}
-          </View>
+          {/* 右侧顶部对齐：直角纯摄影/插画缩略图（纯文速览模式隐藏） */}
+          {!isMinimal ? (
+            <View style={[styles.thumbWrap, isCompact && styles.thumbWrapCompact]}>
+              {doc.coverImageUrl ? (
+                <Image
+                  source={{ uri: doc.coverImageUrl }}
+                  style={[
+                    styles.coverImage,
+                    isCompact && styles.coverImageCompact,
+                    { backgroundColor: theme.surfaceMuted },
+                  ]}
+                  resizeMode="cover"
+                />
+              ) : (
+                <EditorialArtwork
+                  figureKey={doc.coverFigureKey}
+                  theme={theme}
+                  aspectRatio={isCompact ? 64 / 52 : 92 / 72}
+                  borderRadius={0}
+                />
+              )}
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -376,6 +386,12 @@ const styles = StyleSheet.create({
   editorialRow: {
     paddingVertical: 13,
   },
+  compactRow: {
+    paddingVertical: 8.5,
+  },
+  minimalRow: {
+    paddingVertical: 9.5,
+  },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -413,14 +429,33 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     letterSpacing: -0.3,
   },
+  compactTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
+    letterSpacing: -0.2,
+  },
+  minimalTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    lineHeight: 21,
+    letterSpacing: -0.2,
+  },
   thumbWrap: {
     width: 92,
     flexShrink: 0,
+  },
+  thumbWrapCompact: {
+    width: 64,
   },
   coverImage: {
     width: 92,
     height: 72,
     borderRadius: 0,
+  },
+  coverImageCompact: {
+    width: 64,
+    height: 52,
   },
   footerRow: {
     flexDirection: 'row',

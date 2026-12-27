@@ -201,13 +201,19 @@ export interface ConnectedAccount {
   lastSynced: string;
 }
 
+export type FeedLayoutMode = 'editorial' | 'compact' | 'minimal';
+
 export interface ReaderPreferences {
   themeId: 'paper' | 'sepia' | 'charcoal';
   fontStyle: 'serif' | 'sans';
-  fontSize: number; // 15 - 21
-  lineHeightScale: number; // 1.65 - 1.95
+  fontSize: number; // 14 - 20
+  lineHeightScale: number; // 1.48 - 1.95
   bilingualMode: BilingualMode;
   hideSeedDocs?: boolean;
+  feedLayout?: FeedLayoutMode;
+  showHeroCover?: boolean;
+  hideIncompleteCards?: boolean;
+  enableLaunchSplash?: boolean;
 }
 
 export type PlatformAccountId = 'xiaohongshu' | 'x_thread' | 'wechat';

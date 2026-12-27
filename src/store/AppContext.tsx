@@ -127,6 +127,10 @@ const DEFAULT_PREFS: ReaderPreferences = {
   fontSize: 15,
   lineHeightScale: 1.52,
   bilingualMode: 'bilingual',
+  feedLayout: 'editorial',
+  showHeroCover: true,
+  hideIncompleteCards: false,
+  enableLaunchSplash: true,
 };
 
 const AppContext = createContext<AppContextValue | null>(null);

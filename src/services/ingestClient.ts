@@ -44,7 +44,7 @@ export function compareSemver(a: string, b: string): number {
 }
 
 export async function checkLatestAppRelease(
-  currentVersion = '0.2.1'
+  currentVersion = '0.3.0'
 ): Promise<AppReleaseCheck> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);

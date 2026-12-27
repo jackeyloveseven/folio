@@ -8,7 +8,7 @@ import { IngestModal } from '@/components/ingest/IngestModal';
 import { LaunchSplash } from '@/components/ui/LaunchSplash';
 
 const RootNavigator = () => {
-  const { theme } = useApp();
+  const { theme, prefs } = useApp();
 
   return (
     <>
@@ -26,10 +26,11 @@ const RootNavigator = () => {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="collection/[id]" />
           <Stack.Screen name="read/[id]" />
+          <Stack.Screen name="settings" />
         </Stack>
       </AdaptiveShell>
       <IngestModal />
-      <LaunchSplash theme={theme} />
+      {prefs.enableLaunchSplash !== false ? <LaunchSplash theme={theme} /> : null}
     </>
   );
 };

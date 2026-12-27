@@ -14,6 +14,7 @@ import {
   Check,
   Plus,
   Search,
+  Settings,
   SlidersHorizontal,
   Sparkles,
   WifiOff,
@@ -59,11 +60,22 @@ export default function TodayFeedScreen() {
   const [query, setQuery] = useState('');
 
   const hideSeed = Boolean(prefs.hideSeedDocs);
+  const feedLayout = prefs.feedLayout ?? 'editorial';
+  const showHeroCover = prefs.showHeroCover ?? true;
+  const hideIncomplete = Boolean(prefs.hideIncompleteCards);
 
   const filteredDocs = useMemo(() => {
     const q = query.trim().toLowerCase();
     return documents.filter((d) => {
       if (hideSeed && !d.id.startsWith('live-')) return false;
+      if (hideIncomplete) {
+        const isVideo = d.mediaType === 'video' || (d.tags || []).includes('视频笔记');
+        const isInc =
+          !isVideo &&
+          ((d.tags || []).includes('仅卡片摘要') ||
+            (d.tags || []).includes('抓取异常-截断'));
+        if (isInc) return false;
+      }
       if (sourceFilter !== 'all' && d.source !== sourceFilter) return false;
       if (scope === 'unread' && d.status === 'digested') return false;
       if (scope === 'digested' && d.status !== 'digested') return false;
@@ -78,7 +90,7 @@ export default function TodayFeedScreen() {
       }
       return true;
     });
-  }, [documents, scope, sourceFilter, hideSeed, query]);
+  }, [documents, scope, sourceFilter, hideSeed, hideIncomplete, query]);
 
   const liveCount = documents.filter((d) => d.id.startsWith('live-')).length;
   const visibleBaseDocs = hideSeed
@@ -163,6 +175,24 @@ export default function TodayFeedScreen() {
                     style={[styles.activeFilterDot, { backgroundColor: theme.accent }]}
                   />
                 )}
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  triggerTapHaptic();
+                  router.push('/settings' as never);
+                }}
+                style={[
+                  styles.iconCircleBtn,
+                  {
+                    backgroundColor: 'transparent',
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+                hitSlop={6}
+                accessibilityLabel="打开设置与布局选择"
+              >
+                <Settings size={17} color={theme.text} strokeWidth={2} />
               </Pressable>
 
               {!isDesktop && (
@@ -304,7 +334,12 @@ export default function TodayFeedScreen() {
           ) : (
             <View style={styles.editorialFeedList}>
               {filteredDocs.map((doc, idx) => {
-                const isHero = idx === 0 && scope === 'all' && sourceFilter === 'all';
+                const isHero =
+                  feedLayout === 'editorial' &&
+                  showHeroCover &&
+                  idx === 0 &&
+                  scope === 'all' &&
+                  sourceFilter === 'all';
                 return (
                   <React.Fragment key={doc.id}>
                     <ArticleCard
@@ -312,6 +347,7 @@ export default function TodayFeedScreen() {
                       theme={theme}
                       featured={isHero}
                       editorial
+                      layoutMode={feedLayout}
                       onPress={() =>
                         router.push({ pathname: '/read/[id]', params: { id: doc.id } })
                       }
