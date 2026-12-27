@@ -1212,6 +1212,117 @@ async function collectThreadChain(first, user) {
   return chain;
 }
 
+function extractXArticleBlocks(article, docId, resolveImageUrl) {
+  const rawBlocks = Array.isArray(article?.content?.blocks) ? article.content.blocks : [];
+  const entityMap = new Map();
+  const rawEntityMap = article?.content?.entityMap;
+  if (Array.isArray(rawEntityMap)) {
+    rawEntityMap.forEach((entry) => {
+      if (entry && entry.key != null) entityMap.set(String(entry.key), entry.value || entry);
+    });
+  } else if (rawEntityMap && typeof rawEntityMap === 'object') {
+    Object.entries(rawEntityMap).forEach(([k, v]) => entityMap.set(String(k), v?.value || v));
+  }
+
+  const mediaMap = new Map();
+  const rawMedia = Array.isArray(article?.media_entities)
+    ? article.media_entities
+    : article?.media_entities && typeof article.media_entities === 'object'
+      ? Object.values(article.media_entities)
+      : [];
+  rawMedia.forEach((m) => {
+    const id = m?.media_id ?? m?.id;
+    const url = m?.media_info?.original_img_url || m?.url;
+    if (id != null && url) mediaMap.set(String(id), url);
+  });
+
+  const coverUrl = article?.cover_media?.media_info?.original_img_url || '';
+  const blocks = [];
+  const seenImg = new Set();
+  let orderedIdx = 0;
+  let seq = 0;
+
+  rawBlocks.forEach((ab) => {
+    const type = String(ab?.type || 'unstyled');
+    const txt = String(ab?.text || '').trim();
+    if (type !== 'ordered-list-item') orderedIdx = 0;
+
+    if (type === 'atomic') {
+      const rangeKey = ab?.entityRanges?.[0]?.key;
+      const entity = rangeKey != null ? entityMap.get(String(rangeKey)) : null;
+      if (!entity) return;
+      const eType = String(entity.type || '').toUpperCase();
+      const data = entity.data || {};
+      if (eType === 'MEDIA') {
+        (data.mediaItems || []).forEach((item) => {
+          const url = mediaMap.get(String(item?.mediaId));
+          if (url && !seenImg.has(url)) {
+            seenImg.add(url);
+            blocks.push({
+              id: `${docId}-art-img-${seq++}`,
+              type: 'figure',
+              imageUrl: resolveImageUrl(url),
+              caption: String(item?.caption || '').trim(),
+            });
+          }
+        });
+      } else if (eType === 'MARKDOWN') {
+        const md = String(data.markdown || '').trim();
+        if (!md) return;
+        const fence = md.match(/^```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```$/);
+        if (fence) {
+          blocks.push({
+            id: `${docId}-art-code-${seq++}`,
+            type: 'code',
+            language: fence[1] || 'text',
+            code: fence[2].replace(/\n$/, ''),
+          });
+        } else {
+          blocks.push({ id: `${docId}-art-md-${seq++}`, type: 'paragraph', text: md });
+        }
+      } else if (eType === 'LATEX') {
+        const latex = String(data.latex || data.formula || data.text || '').trim();
+        if (latex) {
+          blocks.push({ id: `${docId}-art-tex-${seq++}`, type: 'formula', latex, explanation: '' });
+        }
+      }
+      return;
+    }
+
+    if (!txt) return;
+    if (type === 'header-one') {
+      blocks.push({ id: `${docId}-art-h-${seq++}`, type: 'heading', level: 2, text: txt });
+    } else if (type === 'header-two' || type === 'header-three') {
+      blocks.push({ id: `${docId}-art-h-${seq++}`, type: 'heading', level: 3, text: txt });
+    } else if (type === 'blockquote') {
+      blocks.push({ id: `${docId}-art-q-${seq++}`, type: 'quote', text: txt });
+    } else if (type === 'unordered-list-item') {
+      blocks.push({ id: `${docId}-art-p-${seq++}`, type: 'paragraph', text: `• ${txt}` });
+    } else if (type === 'ordered-list-item') {
+      orderedIdx += 1;
+      blocks.push({ id: `${docId}-art-p-${seq++}`, type: 'paragraph', text: `${orderedIdx}. ${txt}` });
+    } else {
+      blocks.push({ id: `${docId}-art-p-${seq++}`, type: 'paragraph', text: txt });
+    }
+  });
+
+  if (coverUrl && !seenImg.has(coverUrl)) {
+    seenImg.add(coverUrl);
+    blocks.unshift({
+      id: `${docId}-art-cover`,
+      type: 'figure',
+      imageUrl: resolveImageUrl(coverUrl),
+      caption: article?.title ? `${String(article.title).trim()}（封面图）` : '文章封面',
+    });
+  }
+
+  return {
+    blocks,
+    coverImageUrl: coverUrl ? resolveImageUrl(coverUrl) : undefined,
+    imageCount: seenImg.size,
+  };
+}
+
 async function fetchXThread(rawUrl, baseOrigin, docId) {
   const m = rawUrl.match(/(?:x\.com|twitter\.com)\/([^/?#]+)\/status\/(\d+)/i);
   if (!m) {
@@ -1224,61 +1335,77 @@ async function fetchXThread(rawUrl, baseOrigin, docId) {
   }
   const { tweet, via } = result;
   const chain = await collectThreadChain(tweet, user);
+  const articleTweet = chain.find((t) => Array.isArray(t.article?.content?.blocks) && t.article.content.blocks.length > 0);
+  const hasArticle = Boolean(articleTweet);
 
-  const steps = [];
-  chain.forEach((t) => {
-    const paragraphs = String(t.text || '')
-      .split(/\n{2,}/)
-      .map(cleanTweetText)
-      .filter(Boolean);
-    paragraphs.forEach((p) => {
-      steps.push({
-        text: p,
-        timestamp: t.created_at ? String(t.created_at).slice(0, 16) : 'X 推文段落',
+  let blocks = [];
+  let coverImageUrl;
+  let articleImageCount = 0;
+  let firstParagraph = '';
+  const seenUrl = new Set();
+
+  if (hasArticle) {
+    const artRes = extractXArticleBlocks(
+      articleTweet.article,
+      docId,
+      (u) => makeProxyImageUrl(u, baseOrigin) || u
+    );
+    blocks = artRes.blocks;
+    coverImageUrl = artRes.coverImageUrl;
+    articleImageCount = artRes.imageCount;
+    firstParagraph = blocks.find((b) => b.type === 'paragraph')?.text || '';
+    blocks.forEach((b) => {
+      if (b.type === 'figure' && b.imageUrl) seenUrl.add(b.imageUrl);
+    });
+  } else {
+    const steps = [];
+    chain.forEach((t) => {
+      const paragraphs = String(t.text || '')
+        .split(/\n{2,}/)
+        .map(cleanTweetText)
+        .filter(Boolean);
+      paragraphs.forEach((p) => {
+        steps.push({
+          text: p,
+          timestamp: t.created_at ? String(t.created_at).slice(0, 16) : 'X 推文段落',
+        });
       });
     });
-    // 支持 X Long-form Article（FxTwitter 返回 tweet.article.content.blocks）
-    const articleBlocks = t.article?.content?.blocks;
-    if (Array.isArray(articleBlocks) && articleBlocks.length > 0) {
-      articleBlocks.forEach((ab) => {
-        const txt = String(ab?.text || '').trim();
-        if (txt) {
-          steps.push({
-            text: txt,
-            timestamp: t.article?.title ? `X 长文 · ${String(t.article.title).slice(0, 24)}` : 'X 长文段落',
-          });
-        }
-      });
-    }
-  });
-
-  const blocks = steps.map((step, i) => ({
-    id: `${docId}-t-${i}`,
-    type: 'thread_step',
-    index: i + 1,
-    total: steps.length,
-    timestamp: step.timestamp,
-    text: step.text,
-  }));
+    firstParagraph = steps[0]?.text || '';
+    blocks = steps.map((step, i) => ({
+      id: `${docId}-t-${i}`,
+      type: 'thread_step',
+      index: i + 1,
+      total: steps.length,
+      timestamp: step.timestamp,
+      text: step.text,
+    }));
+  }
 
   const photos = [];
-  const seenUrl = new Set();
   chain.forEach((t) => {
     (t.media?.photos || []).forEach((ph) => {
       if (ph?.url && !seenUrl.has(ph.url)) {
-        seenUrl.add(ph.url);
-        photos.push({ url: ph.url, altText: ph.altText });
+        const proxied = makeProxyImageUrl(ph.url, baseOrigin);
+        if (proxied && !seenUrl.has(proxied)) {
+          seenUrl.add(ph.url);
+          seenUrl.add(proxied);
+          photos.push({ url: ph.url, altText: ph.altText });
+        }
       }
     });
     (t.media?.videos || []).forEach((v) => {
       if (v?.thumbnail_url && !seenUrl.has(v.thumbnail_url)) {
-        seenUrl.add(v.thumbnail_url);
-        photos.push({ url: v.thumbnail_url, altText: '推文视频封面' });
+        const proxied = makeProxyImageUrl(v.thumbnail_url, baseOrigin);
+        if (proxied && !seenUrl.has(proxied)) {
+          seenUrl.add(v.thumbnail_url);
+          seenUrl.add(proxied);
+          photos.push({ url: v.thumbnail_url, altText: '推文视频封面' });
+        }
       }
     });
   });
 
-  let coverImageUrl;
   photos.forEach((ph, i) => {
     const proxied = makeProxyImageUrl(ph.url, baseOrigin);
     if (proxied) {
@@ -1302,21 +1429,22 @@ async function fetchXThread(rawUrl, baseOrigin, docId) {
     });
   }
 
-  const articleTitle = String(tweet.article?.title || '').trim();
-  const firstLine = (articleTitle || steps[0]?.text || tweet.text || '').slice(0, 56);
+  const totalImages = articleImageCount + photos.length;
+  const articleTitle = String(articleTweet?.article?.title || tweet.article?.title || '').trim();
+  const firstLine = (articleTitle || firstParagraph || tweet.text || '').slice(0, 56);
   const title = firstLine.length >= 56 && !articleTitle ? `${firstLine}…` : firstLine || `@${user} 的 X 笔记`;
 
   return {
     title,
-    subtitle: `已通过 ${via} 公开接口提取${chain.length > 1 ? `并拼接 ${chain.length} 条同串推文` : '正文'}${
-      photos.length ? `与 ${photos.length} 张原图` : ''
+    subtitle: `已通过 ${via} 公开接口提取${hasArticle ? '图文长文' : chain.length > 1 ? `并拼接 ${chain.length} 条同串推文` : '正文'}${
+      totalImages ? `与 ${totalImages} 张原图` : ''
     }。`,
     author: tweet.author?.name || `@${user}`,
     authorHandle: `@${tweet.author?.screen_name || user}`,
     coverImageUrl,
     blocks,
     hasBilingual: false,
-    mediaType: 'thread',
+    mediaType: hasArticle ? 'essay' : 'thread',
     via,
   };
 }

@@ -24,6 +24,9 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
   onPress,
 }) => {
   const sourceMeta = SOURCE_META[doc.source];
+  const isIncomplete =
+    (doc.tags || []).includes('仅卡片摘要') ||
+    (doc.tags || []).includes('抓取异常-截断');
 
   // 头条画报封面卡（Substack Featured × Anthropic Blog 级视觉焦点）
   if (featured) {
@@ -158,8 +161,12 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
                 </Text>
               </View>
             ) : (
-              <Text style={[styles.footerLine, { color: theme.textMuted }]}>
-                {doc.hasBilingual ? '支持中英对照精读' : '原生暖纸精排全文'}
+              <Text style={[styles.footerLine, { color: isIncomplete ? theme.accentText : theme.textMuted }]}>
+                {isIncomplete
+                  ? '未完整抓取 · 仅封面卡片'
+                  : doc.hasBilingual
+                    ? '支持中英对照精读'
+                    : '原生暖纸精排全文'}
               </Text>
             )}
 
@@ -238,11 +245,14 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           {/* 极克制底部元信息 */}
           <View style={styles.footerRow}>
             <Text
-              style={[styles.footerLine, { color: theme.textMuted }]}
+              style={[
+                styles.footerLine,
+                { color: isIncomplete ? theme.accentText : theme.textMuted },
+              ]}
               numberOfLines={1}
             >
               {doc.topic} · {doc.readingMinutes} 分钟 · {doc.savedAt}
-              {doc.hasBilingual ? ' · 双语' : ''}
+              {isIncomplete ? ' · 仅封面卡片' : doc.hasBilingual ? ' · 双语' : ''}
             </Text>
 
             {doc.status === 'digested' ? (
