@@ -34,6 +34,7 @@ import { useApp } from '@/store/AppContext';
 import { BilingualMode } from '@/domain/types';
 import type { KnowledgeDocument } from '@/domain/types';
 import { BlockRenderer } from '@/components/blocks/BlockRenderer';
+import { Wordmark } from '@/components/ui/EditorialRules';
 import { TypographySheet } from '@/components/reader/TypographySheet';
 import { AiCompanionPanel } from '@/components/reader/AiCompanionPanel';
 import { DraggableSheet } from '@/components/ui/DraggableSheet';
@@ -350,18 +351,20 @@ export default function ReaderScreen() {
               )}
             </Pressable>
 
-            {/* Substack 招牌微交互：正文滚过主标题后，顶栏中央静静浮现文章标题 */}
+            {/* Noon Underscore 顶栏：滚过主标题前展示 FOLIO▁ 字标，滚过后淡入标题 */}
             <View style={styles.topCenter}>
-              {pastMasthead && (
+              {pastMasthead ? (
                 <Text
                   style={[
                     styles.topScrollTitle,
-                    { color: theme.text, fontFamily: FONTS.serif },
+                    { color: theme.text, fontFamily: FONTS.sans },
                   ]}
                   numberOfLines={1}
                 >
                   {doc.title}
                 </Text>
+              ) : (
+                <Wordmark theme={theme} size="sm" />
               )}
             </View>
 
@@ -529,14 +532,14 @@ export default function ReaderScreen() {
               </View>
             </View>
 
-            {/* 渐进式披露：30 秒速览默认折叠为一行轻胶囊，绝不强占第一屏正文 */}
+            {/* Noon Underscore 招牌 GIST 盒：骨色直角底 + 左侧 4px 电光蓝竖条 + 方形墨黑圆点 */}
             {doc.tldr.length > 0 && (
               <View
                 style={[
                   styles.tldrDisclosure,
                   {
-                    backgroundColor: tldrOpen ? theme.surface : theme.surfaceMuted,
-                    borderColor: tldrOpen ? theme.border : 'transparent',
+                    backgroundColor: theme.surfaceMuted,
+                    borderLeftColor: theme.accent,
                   },
                 ]}
               >
@@ -548,17 +551,19 @@ export default function ReaderScreen() {
                   style={styles.tldrHeader}
                 >
                   <View style={styles.tldrHeadLeft}>
-                    <Sparkles size={13.5} color={theme.accent} />
+                    <Text style={[styles.tldrKicker, { color: theme.accentText }]}>
+                      核心速览
+                    </Text>
                     <Text style={[styles.tldrTitle, { color: theme.text }]}>
                       {tldrOpen
-                        ? '30 秒核心速览'
-                        : `展开 30 秒核心速览（${doc.tldr.length} 条要点）`}
+                        ? `${doc.tldr.length} 条要点`
+                        : `展开 ${doc.tldr.length} 条要点`}
                     </Text>
                   </View>
                   {tldrOpen ? (
-                    <ChevronUp size={15} color={theme.textMuted} />
+                    <ChevronUp size={15} color={theme.text} />
                   ) : (
-                    <ChevronDown size={15} color={theme.textMuted} />
+                    <ChevronDown size={15} color={theme.text} />
                   )}
                 </Pressable>
 
@@ -566,9 +571,9 @@ export default function ReaderScreen() {
                   <View style={styles.tldrBody}>
                     {doc.tldr.map((point, idx) => (
                       <View key={idx} style={styles.tldrItem}>
-                        <Text style={[styles.tldrNum, { color: theme.accent }]}>
-                          0{idx + 1}
-                        </Text>
+                        <View
+                          style={[styles.tldrSquare, { backgroundColor: theme.text }]}
+                        />
                         <Text style={[styles.tldrText, { color: theme.textSecondary }]}>
                           {point}
                         </Text>
@@ -1233,9 +1238,10 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   title: {
-    fontSize: 22,
-    fontWeight: '700',
-    lineHeight: 30,
+    fontSize: 24,
+    fontWeight: '800',
+    lineHeight: 31,
+    letterSpacing: -0.6,
   },
   subtitle: {
     fontSize: 14,
@@ -1245,9 +1251,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 11,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    paddingVertical: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     marginTop: 2,
     gap: 10,
   },
@@ -1256,11 +1262,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   authorName: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13.5,
+    fontWeight: '700',
   },
   bylineMeta: {
-    fontSize: 12,
+    fontSize: 11.5,
+    fontVariant: ['tabular-nums'],
   },
   readTimeBadge: {
     flexDirection: 'row',
@@ -1268,10 +1275,10 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   tldrDisclosure: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 10,
+    borderLeftWidth: 4,
+    borderRadius: 0,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     gap: 10,
   },
   tldrHeader: {
@@ -1282,10 +1289,15 @@ const styles = StyleSheet.create({
   tldrHeadLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
+  },
+  tldrKicker: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   tldrTitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
   },
   tldrBody: {
@@ -1294,18 +1306,20 @@ const styles = StyleSheet.create({
   },
   tldrItem: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 9,
     alignItems: 'flex-start',
   },
-  tldrNum: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    marginTop: 2,
+  tldrSquare: {
+    width: 5,
+    height: 5,
+    borderRadius: 0,
+    marginTop: 8,
+    flexShrink: 0,
   },
   tldrText: {
     flex: 1,
     fontSize: 13.5,
-    lineHeight: 21,
+    lineHeight: 20,
   },
   endCard: {
     marginTop: 22,

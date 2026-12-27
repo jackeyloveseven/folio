@@ -15,13 +15,13 @@ export default function TabsLayout() {
     focused: boolean
   ) => (
     <View style={styles.iconWrap}>
-      {focused && (
+      {focused ? (
         <View style={[styles.activeBar, { backgroundColor: theme.accent }]} />
-      )}
+      ) : null}
       <Icon
         size={20}
-        color={focused ? theme.accent : theme.textMuted}
-        strokeWidth={focused ? 2.1 : 1.75}
+        color={focused ? theme.text : theme.textMuted}
+        strokeWidth={focused ? 2.25 : 1.7}
       />
     </View>
   );
@@ -31,23 +31,24 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         animation: 'fade',
-        tabBarActiveTintColor: theme.accent,
+        // Noon Underscore 底栏规范：选中墨黑图标与加粗字，上方方头电光蓝指示条
+        tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textMuted,
         tabBarStyle: isDesktop
           ? { display: 'none' }
           : {
               backgroundColor: theme.bg,
               borderTopColor: theme.borderSubtle,
-              borderTopWidth: 1,
-              height: 60,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              height: 58,
               paddingTop: 2,
-              paddingBottom: 7,
+              paddingBottom: 6,
               elevation: 0,
             },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-          letterSpacing: 0.2,
+          fontSize: 10.5,
+          fontWeight: '700',
+          letterSpacing: 0.1,
         },
       }}
     >
@@ -93,8 +94,8 @@ const styles = StyleSheet.create({
   activeBar: {
     position: 'absolute',
     top: -3,
-    width: 18,
-    height: 2.5,
-    borderRadius: 99,
+    width: 20,
+    height: 3,
+    borderRadius: 0,
   },
 });

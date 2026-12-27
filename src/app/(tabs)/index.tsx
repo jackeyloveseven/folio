@@ -22,6 +22,7 @@ import {
 import { useApp } from '@/store/AppContext';
 import { SourcePlatform } from '@/domain/types';
 import { ArticleCard } from '@/components/feed/ArticleCard';
+import { SectionHeading, Wordmark } from '@/components/ui/EditorialRules';
 import { DraggableSheet } from '@/components/ui/DraggableSheet';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
 import { triggerTapHaptic } from '@/utils/haptics';
@@ -100,19 +101,12 @@ export default function TodayFeedScreen() {
         ]}
       >
         <View style={styles.column}>
-          {/* L1 极简 Substack 报头：克制留白，第一时间把焦点还给文章 */}
+          {/* Noon Underscore 报头：FOLIO▁ 字标 + 紧凑统计 + 墨黑新增按钮 */}
           <View style={styles.mastheadRow}>
-            <View style={{ flex: 1 }}>
-              <Text
-                style={[
-                  styles.mastheadTitle,
-                  { color: theme.text, fontFamily: FONTS.sans },
-                ]}
-              >
-                今日轻读
-              </Text>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Wordmark theme={theme} size="md" />
               <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
-                已聚合 {visibleBaseDocs.length} 篇{liveCount > 0 ? `（含真实收录 ${liveCount} 篇）` : ''} · 已消化 {digestedCount} 篇
+                {visibleBaseDocs.length} 篇已聚合 · {digestedCount} 篇已消化
               </Text>
             </View>
 
@@ -129,20 +123,20 @@ export default function TodayFeedScreen() {
                 style={[
                   styles.iconCircleBtn,
                   {
-                    backgroundColor: searchOpen ? theme.accentSoft : theme.surface,
-                    borderColor: searchOpen ? theme.accent : theme.border,
+                    backgroundColor: searchOpen ? theme.accentSoft : 'transparent',
+                    borderColor: searchOpen ? theme.accent : theme.borderSubtle,
                   },
                 ]}
                 hitSlop={6}
               >
                 {searchOpen ? (
-                  <X size={16} color={theme.accent} />
+                  <X size={17} color={theme.accent} />
                 ) : (
-                  <Search size={16} color={theme.textSecondary} />
+                  <Search size={17} color={theme.text} strokeWidth={2} />
                 )}
               </Pressable>
 
-              {/* L2 来源过滤器收束进抽屉图标，不在首屏铺满 6 个沉重胶囊 */}
+              {/* L2 来源过滤器收束进抽屉图标 */}
               <Pressable
                 onPress={() => {
                   triggerTapHaptic();
@@ -152,16 +146,17 @@ export default function TodayFeedScreen() {
                   styles.iconCircleBtn,
                   {
                     backgroundColor:
-                      sourceFilter !== 'all' ? theme.accentSoft : theme.surface,
+                      sourceFilter !== 'all' ? theme.accentSoft : 'transparent',
                     borderColor:
-                      sourceFilter !== 'all' ? theme.accent : theme.border,
+                      sourceFilter !== 'all' ? theme.accent : theme.borderSubtle,
                   },
                 ]}
                 hitSlop={6}
               >
                 <SlidersHorizontal
-                  size={16}
-                  color={sourceFilter !== 'all' ? theme.accent : theme.textSecondary}
+                  size={17}
+                  color={sourceFilter !== 'all' ? theme.accent : theme.text}
+                  strokeWidth={2}
                 />
                 {sourceFilter !== 'all' && (
                   <View
@@ -176,9 +171,10 @@ export default function TodayFeedScreen() {
                     triggerTapHaptic();
                     openIngest();
                   }}
-                  style={[styles.mobileAddBtn, { backgroundColor: theme.accent }]}
+                  style={[styles.mobileAddBtn, { backgroundColor: theme.text }]}
+                  hitSlop={4}
                 >
-                  <Plus size={18} color="#FFFFFF" strokeWidth={2.3} />
+                  <Plus size={19} color={theme.bg} strokeWidth={2.4} />
                 </Pressable>
               )}
             </View>
@@ -262,8 +258,8 @@ export default function TodayFeedScreen() {
             )}
           </View>
 
-          {/* 本地引擎离线时才展示的极轻单行提醒 */}
-          {ingestServerOnline === false && sourceFilter === 'all' && scope === 'all' && (
+          {/* 仅在既未连本地引擎、也尚无任何云端/真实收录内容时才提示，避免手机端首页常驻噪音 */}
+          {ingestServerOnline === false && liveCount === 0 && sourceFilter === 'all' && scope === 'all' && (
             <Pressable
               onPress={() => {
                 triggerTapHaptic();
@@ -282,21 +278,21 @@ export default function TodayFeedScreen() {
                 style={[styles.subtleSyncText, { color: theme.textSecondary }]}
                 numberOfLines={1}
               >
-                本地抓取引擎未连接（运行 npm run ingest-server 后可真实抓链接）
+                尚未连接云端或本地抓取引擎
               </Text>
               <Text style={[styles.subtleSyncLink, { color: theme.accentText }]}>
-                去检查 →
+                去同步 →
               </Text>
             </Pressable>
           )}
 
-          {/* Substack 级无框社论阅读流 */}
+          {/* Noon Underscore 报刊信息流：头条无框大图 + 电光蓝下划线栏目标题 + 点状分割列表 */}
           {filteredDocs.length === 0 ? (
             <View style={[styles.emptyCard, { borderColor: theme.border }]}>
               <Text
                 style={[
                   styles.emptyTitle,
-                  { color: theme.text, fontFamily: FONTS.serif },
+                  { color: theme.text, fontFamily: FONTS.sans },
                 ]}
               >
                 当前视图暂时清空了
@@ -307,18 +303,29 @@ export default function TodayFeedScreen() {
             </View>
           ) : (
             <View style={styles.editorialFeedList}>
-              {filteredDocs.map((doc, idx) => (
-                <ArticleCard
-                  key={doc.id}
-                  doc={doc}
-                  theme={theme}
-                  featured={idx === 0 && scope === 'all' && sourceFilter === 'all'}
-                  editorial
-                  onPress={() =>
-                    router.push({ pathname: '/read/[id]', params: { id: doc.id } })
-                  }
-                />
-              ))}
+              {filteredDocs.map((doc, idx) => {
+                const isHero = idx === 0 && scope === 'all' && sourceFilter === 'all';
+                return (
+                  <React.Fragment key={doc.id}>
+                    <ArticleCard
+                      doc={doc}
+                      theme={theme}
+                      featured={isHero}
+                      editorial
+                      onPress={() =>
+                        router.push({ pathname: '/read/[id]', params: { id: doc.id } })
+                      }
+                    />
+                    {isHero && filteredDocs.length > 1 ? (
+                      <SectionHeading
+                        title="最新精读"
+                        theme={theme}
+                        style={styles.feedSectionHeading}
+                      />
+                    ) : null}
+                  </React.Fragment>
+                );
+              })}
             </View>
           )}
 
@@ -471,19 +478,19 @@ const styles = StyleSheet.create({
     lineHeight: 28,
   },
   mastheadMeta: {
-    fontSize: 12.5,
-    marginTop: 2,
+    fontSize: 12,
+    fontVariant: ['tabular-nums'],
   },
   mastheadActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   iconCircleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
@@ -497,9 +504,9 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   mobileAddBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -507,7 +514,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     gap: 10,
   },
   scopeTabsRow: {
@@ -517,7 +524,7 @@ const styles = StyleSheet.create({
   },
   scopeTab: {
     paddingTop: 4,
-    paddingBottom: 8,
+    paddingBottom: 9,
     position: 'relative',
   },
   scopeTabText: {
@@ -528,8 +535,12 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: -1,
-    height: 2,
-    borderRadius: 99,
+    height: 3.5,
+    borderRadius: 0,
+  },
+  feedSectionHeading: {
+    paddingTop: 18,
+    paddingBottom: 4,
   },
   activeTagPill: {
     flexDirection: 'row',

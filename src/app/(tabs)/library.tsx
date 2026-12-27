@@ -21,6 +21,7 @@ import {
 } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
 import { ArticleCard } from '@/components/feed/ArticleCard';
+import { SectionHeading } from '@/components/ui/EditorialRules';
 import { SpringPressable } from '@/components/ui/SpringPressable';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
 import { triggerTapHaptic } from '@/utils/haptics';
@@ -76,50 +77,41 @@ export default function LibraryScreen() {
         ]}
       >
         <View style={styles.column}>
-          {/* L1 极简报头（与今日轻读保持一致的 Substack 克制秩序） */}
-          <View style={styles.mastheadRow}>
-            <View style={{ flex: 1 }}>
-              <Text
+          {/* Noon Underscore 报头 */}
+          <SectionHeading
+            title="知识体系"
+            subtitle={`${studyCollections.length} 个学习板块 · ${synthCount} 个已沉淀演进脉络`}
+            theme={theme}
+            right={
+              <Pressable
+                onPress={() => {
+                  triggerTapHaptic();
+                  if (searchOpen && !query) {
+                    setSearchOpen(false);
+                  } else if (searchOpen) {
+                    setQuery('');
+                    setSearchOpen(false);
+                  } else {
+                    setSearchOpen(true);
+                  }
+                }}
                 style={[
-                  styles.mastheadTitle,
-                  { color: theme.text, fontFamily: FONTS.serif },
+                  styles.iconCircleBtn,
+                  {
+                    backgroundColor: searchOpen ? theme.accentSoft : 'transparent',
+                    borderColor: searchOpen ? theme.accent : theme.borderSubtle,
+                  },
                 ]}
+                hitSlop={6}
               >
-                知识体系
-              </Text>
-              <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
-                {studyCollections.length} 个学习板块 · {synthCount} 个已沉淀演进脉络
-              </Text>
-            </View>
-
-            <Pressable
-              onPress={() => {
-                triggerTapHaptic();
-                if (searchOpen && !query) {
-                  setSearchOpen(false);
-                } else if (searchOpen) {
-                  setQuery('');
-                  setSearchOpen(false);
-                } else {
-                  setSearchOpen(true);
-                }
-              }}
-              style={[
-                styles.iconCircleBtn,
-                {
-                  backgroundColor: searchOpen ? theme.accentSoft : theme.surface,
-                  borderColor: searchOpen ? theme.accent : theme.border,
-                },
-              ]}
-              hitSlop={6}
-            >
-              {searchOpen ? (
-                <X size={16} color={theme.accent} />
-              ) : (
-                <Search size={16} color={theme.textSecondary} />
-              )}
-            </Pressable>
-          </View>
+                {searchOpen ? (
+                  <X size={17} color={theme.accent} />
+                ) : (
+                  <Search size={17} color={theme.text} strokeWidth={2} />
+                )}
+              </Pressable>
+            }
+          />
 
           {/* L2 按需展开的搜索栏：默认隐匿不抢首屏空间 */}
           {searchOpen && (

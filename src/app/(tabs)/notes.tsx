@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
+import { SectionHeading } from '@/components/ui/EditorialRules';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
 import { triggerTapHaptic } from '@/utils/haptics';
 import { FONTS, SOURCE_META } from '@/theme/tokens';
@@ -57,20 +58,12 @@ export default function NotesScreen() {
         ]}
       >
         <View style={styles.column}>
-          {/* 统一极简报头 */}
-          <View>
-            <Text
-              style={[
-                styles.mastheadTitle,
-                { color: theme.text, fontFamily: FONTS.serif },
-              ]}
-            >
-              高亮与笔记
-            </Text>
-            <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
-              已沉淀 {notes.length} 条金句、个人批注与伴读回答
-            </Text>
-          </View>
+          {/* Noon Underscore 报头 */}
+          <SectionHeading
+            title="高亮与笔记"
+            subtitle={`已沉淀 ${notes.length} 条金句、个人批注与伴读回答`}
+            theme={theme}
+          />
 
           {/* X / Substack 风格下划线视角切换 */}
           <View style={[styles.tabBar, { borderBottomColor: theme.borderSubtle }]}>

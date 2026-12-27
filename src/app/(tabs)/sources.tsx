@@ -32,6 +32,7 @@ import { PlatformAccountId } from '@/domain/types';
 import { AppReleaseCheck, checkLatestAppRelease } from '@/services/ingestClient';
 import { useApp } from '@/store/AppContext';
 import { FONTS, SOURCE_META } from '@/theme/tokens';
+import { SectionHeading } from '@/components/ui/EditorialRules';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
 import { triggerTapHaptic } from '@/utils/haptics';
 
@@ -131,38 +132,31 @@ export default function SourcesScreen() {
         ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* L1 极简报头 + 右上状态刷新按钮 */}
-        <View style={styles.pageHead}>
-          <View style={{ flex: 1 }}>
-            <Text
+        {/* Noon Underscore 报头 + 状态刷新按钮 */}
+        <SectionHeading
+          title="来源体系"
+          subtitle={`${connectedCount}/3 平台就绪 · ${
+            ingestServerOnline
+              ? `本地引擎在线 (${serverDocCount} 篇)`
+              : '云端 R2 独立热更新'
+          }`}
+          theme={theme}
+          right={
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic();
+                refreshEngineStatus();
+              }}
               style={[
-                styles.pageTitle,
-                { color: theme.text, fontFamily: FONTS.serif },
+                styles.iconActionBtn,
+                { backgroundColor: 'transparent', borderColor: theme.borderSubtle },
               ]}
+              hitSlop={6}
             >
-              来源体系
-            </Text>
-            <Text style={[styles.pageSub, { color: theme.textMuted }]}>
-              {connectedCount}/3 平台就绪 ·{' '}
-              {ingestServerOnline
-                ? `本地引擎在线 (${serverDocCount} 篇)`
-                : '本地引擎未连接'}
-            </Text>
-          </View>
-          <Pressable
-            onPress={() => {
-              triggerTapHaptic();
-              refreshEngineStatus();
-            }}
-            style={[
-              styles.iconActionBtn,
-              { backgroundColor: theme.surface, borderColor: theme.border },
-            ]}
-            hitSlop={6}
-          >
-            <RefreshCw size={16} color={theme.textSecondary} />
-          </Pressable>
-        </View>
+              <RefreshCw size={16} color={theme.text} strokeWidth={2} />
+            </Pressable>
+          }
+        />
 
         {/* X / Substack 统一极简下划线分段：常用渠道 vs 引擎与日志 */}
         <View

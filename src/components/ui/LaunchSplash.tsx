@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { FONTS, ThemePalette } from '@/theme/tokens';
 
@@ -7,62 +7,61 @@ interface LaunchSplashProps {
 }
 
 /**
- * 冷启动轻盈入场遮罩（纯 Animated + useNativeDriver，零额外原生依赖）。
- * 节奏：入场 260ms → 停留 220ms → 退场淡出 240ms，完成后自动卸载。
+ * 冷启动 Noon Underscore 品牌入场动画（纯 Animated + useNativeDriver，零警告、零原生依赖）。
+ * 节奏：字标入场 220ms + 蓝条展开 260ms → 短暂停留 180ms → 淡出退场 220ms 后卸载。
  */
 export const LaunchSplash: React.FC<LaunchSplashProps> = ({ theme }) => {
   const [visible, setVisible] = useState(true);
   const [exiting, setExiting] = useState(false);
 
-  const containerOpacity = useRef(new Animated.Value(1)).current;
-  const containerScale = useRef(new Animated.Value(1)).current;
-  const contentOpacity = useRef(new Animated.Value(0)).current;
-  const contentScale = useRef(new Animated.Value(0.92)).current;
-  const contentTranslateY = useRef(new Animated.Value(8)).current;
+  // 使用 useState 惰性初始化避免 React 19 ESLint react-hooks/refs 误报
+  const [containerOpacity] = useState(() => new Animated.Value(1));
+  const [wordmarkOpacity] = useState(() => new Animated.Value(0));
+  const [wordmarkY] = useState(() => new Animated.Value(10));
+  const [barScaleX] = useState(() => new Animated.Value(0));
+  const [subOpacity] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
-    const enterAnim = Animated.parallel([
-      Animated.timing(contentOpacity, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(contentScale, {
-        toValue: 1,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(contentTranslateY, {
-        toValue: 0,
-        duration: 260,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
+    const enterAnim = Animated.sequence([
+      Animated.parallel([
+        Animated.timing(wordmarkOpacity, {
+          toValue: 1,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(wordmarkY, {
+          toValue: 0,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.parallel([
+        Animated.timing(barScaleX, {
+          toValue: 1,
+          duration: 240,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+        Animated.timing(subOpacity, {
+          toValue: 1,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.delay(180),
     ]);
 
-    const exitAnim = Animated.parallel([
-      Animated.timing(containerOpacity, {
-        toValue: 0,
-        duration: 240,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(containerScale, {
-        toValue: 1.03,
-        duration: 240,
-        easing: Easing.inOut(Easing.cubic),
-        useNativeDriver: true,
-      }),
-    ]);
+    const exitAnim = Animated.timing(containerOpacity, {
+      toValue: 0,
+      duration: 220,
+      easing: Easing.inOut(Easing.cubic),
+      useNativeDriver: true,
+    });
 
-    const sequence = Animated.sequence([
-      enterAnim,
-      Animated.delay(220),
-    ]);
-
-    sequence.start(({ finished }) => {
+    enterAnim.start(({ finished }) => {
       if (!finished) return;
       setExiting(true);
       exitAnim.start(({ finished: exitDone }) => {
@@ -73,16 +72,10 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ theme }) => {
     });
 
     return () => {
-      sequence.stop();
+      enterAnim.stop();
       exitAnim.stop();
     };
-  }, [
-    containerOpacity,
-    containerScale,
-    contentOpacity,
-    contentScale,
-    contentTranslateY,
-  ]);
+  }, [barScaleX, containerOpacity, subOpacity, wordmarkOpacity, wordmarkY]);
 
   if (!visible) return null;
 
@@ -94,51 +87,50 @@ export const LaunchSplash: React.FC<LaunchSplashProps> = ({ theme }) => {
         {
           backgroundColor: theme.bg,
           opacity: containerOpacity,
-          transform: [{ scale: containerScale }],
         },
       ]}
     >
-      <Animated.View
-        style={[
-          styles.brandWrap,
-          {
-            opacity: contentOpacity,
-            transform: [
-              { scale: contentScale },
-              { translateY: contentTranslateY },
-            ],
-          },
-        ]}
-      >
-        <View
+      <View style={styles.brandWrap}>
+        <Animated.View
           style={[
-            styles.markBox,
+            styles.wordmarkRow,
             {
-              backgroundColor: theme.accent,
+              opacity: wordmarkOpacity,
+              transform: [{ translateY: wordmarkY }],
             },
           ]}
         >
-          <Text style={[styles.markGlyph, { fontFamily: FONTS.serif }]}>
-            F
+          <Text
+            style={[
+              styles.wordmark,
+              { color: theme.text, fontFamily: FONTS.sans },
+            ]}
+          >
+            FOLIO
           </Text>
-        </View>
-        <Text
-          style={[
-            styles.title,
-            { color: theme.text, fontFamily: FONTS.sans },
-          ]}
-        >
-          Folio · 拾页
-        </Text>
-        <Text
+          <Animated.View
+            style={[
+              styles.underscoreBar,
+              {
+                backgroundColor: theme.accent,
+                transform: [{ scaleX: barScaleX }],
+              },
+            ]}
+          />
+        </Animated.View>
+        <Animated.Text
           style={[
             styles.subtitle,
-            { color: theme.textMuted, fontFamily: FONTS.sans },
+            {
+              color: theme.textMuted,
+              fontFamily: FONTS.sans,
+              opacity: subOpacity,
+            },
           ]}
         >
           个人知识精读与演化
-        </Text>
-      </Animated.View>
+        </Animated.Text>
+      </View>
     </Animated.View>
   );
 };
@@ -158,27 +150,26 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  markBox: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
+  wordmarkRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 4,
   },
-  markGlyph: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontWeight: '700',
-    lineHeight: 32,
+  wordmark: {
+    fontSize: 40,
+    fontWeight: '900',
+    lineHeight: 42,
+    letterSpacing: -1.6,
   },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    letterSpacing: -0.3,
+  underscoreBar: {
+    width: 22,
+    height: 6,
+    borderRadius: 0,
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 13,
-    letterSpacing: 0.6,
+    fontSize: 12.5,
+    fontWeight: '500',
+    letterSpacing: 1.2,
   },
 });
