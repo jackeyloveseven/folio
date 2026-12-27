@@ -175,6 +175,8 @@ export interface KnowledgeDocument {
   // 为二期视频优化预留
   videoMeta?: {
     durationSeconds: number;
+    streamUrl?: string;
+    transcriptStatus?: 'pending' | 'ready';
     chapters?: { time: string; title: string }[];
   };
 }

@@ -16,6 +16,13 @@ interface ArticleCardProps {
   onPress: () => void;
 }
 
+function formatVideoDuration(seconds?: number): string {
+  if (!seconds || seconds <= 0) return '视频笔记';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `视频 · ${m}:${String(s).padStart(2, '0')}`;
+}
+
 export const ArticleCard: React.FC<ArticleCardProps> = ({
   doc,
   theme,
@@ -24,9 +31,13 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
   onPress,
 }) => {
   const sourceMeta = SOURCE_META[doc.source];
+  const isVideo =
+    doc.mediaType === 'video' || (doc.tags || []).includes('视频笔记');
+  const videoLabel = formatVideoDuration(doc.videoMeta?.durationSeconds);
   const isIncomplete =
-    (doc.tags || []).includes('仅卡片摘要') ||
-    (doc.tags || []).includes('抓取异常-截断');
+    !isVideo &&
+    ((doc.tags || []).includes('仅卡片摘要') ||
+      (doc.tags || []).includes('抓取异常-截断'));
 
   // 头条画报封面卡（Substack Featured × Anthropic Blog 级视觉焦点）
   if (featured) {
@@ -162,11 +173,13 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
               </View>
             ) : (
               <Text style={[styles.footerLine, { color: isIncomplete ? theme.accentText : theme.textMuted }]}>
-                {isIncomplete
-                  ? '未完整抓取 · 仅封面卡片'
-                  : doc.hasBilingual
-                    ? '支持中英对照精读'
-                    : '原生暖纸精排全文'}
+                {isVideo
+                  ? `${videoLabel} · 待转写`
+                  : isIncomplete
+                    ? '未完整抓取 · 仅封面卡片'
+                    : doc.hasBilingual
+                      ? '支持中英对照精读'
+                      : '原生暖纸精排全文'}
               </Text>
             )}
 
@@ -252,7 +265,13 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
               numberOfLines={1}
             >
               {doc.topic} · {doc.readingMinutes} 分钟 · {doc.savedAt}
-              {isIncomplete ? ' · 仅封面卡片' : doc.hasBilingual ? ' · 双语' : ''}
+              {isVideo
+                ? ` · ${videoLabel}`
+                : isIncomplete
+                  ? ' · 仅封面卡片'
+                  : doc.hasBilingual
+                    ? ' · 双语'
+                    : ''}
             </Text>
 
             {doc.status === 'digested' ? (

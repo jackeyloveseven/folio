@@ -676,6 +676,7 @@ const COLLECTION_NAMES = {
   'col-frontend': '前端',
   'col-ai-dev': 'ai开发',
   'col-interview': '面经',
+  'col-reflections': '随想与经验',
   'col-eat': 'eat',
   'col-nice-places': '美好地',
 };

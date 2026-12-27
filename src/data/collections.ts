@@ -117,6 +117,19 @@ export const USER_COLLECTIONS: CollectionCategory[] = [
     previewTitles: ['算法岗面试复盘', '多模态高频考题梳理'],
   },
   {
+    id: 'col-reflections',
+    name: '随想与经验',
+    group: 'study',
+    description: '默认收藏中抽出的跨领域随想、工程心得、成长复盘与方法论笔记',
+    locked: false,
+    xhsCountHint: 164,
+    accentHex: '#8C6D46',
+    previewTitles: [
+      '大模型与算法工程一线实践随想',
+      '工作流复盘与个人成长经验记录',
+    ],
+  },
+  {
     id: 'col-eat',
     name: 'eat',
     group: 'life',

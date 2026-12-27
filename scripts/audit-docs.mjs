@@ -24,6 +24,7 @@ const report = {
   englishWithoutBilingual: 0,
   hasBilingual: 0,
   xhsFullBody: 0,
+  xhsVideoCount: 0,
   xhsCardOnly: 0,
   incompleteXhsPercent: 0,
   taggedIncompleteNow: 0,
@@ -62,7 +63,10 @@ for (const d of docs) {
   }
 
   if (d.source === 'xiaohongshu') {
-    if (fullText.length <= (d.title || '').length + 15 && imgCount <= 1) {
+    const isVideo = d.mediaType === 'video' || (Array.isArray(d.tags) && d.tags.includes('视频笔记'));
+    if (isVideo) {
+      report.xhsVideoCount += 1;
+    } else if (fullText.length <= (d.title || '').length + 15 && imgCount <= 1) {
       report.xhsCardOnly += 1;
       if (TAG_INCOMPLETE) {
         const tags = Array.isArray(d.tags) ? d.tags : [];
