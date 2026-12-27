@@ -822,7 +822,7 @@ SCENE_HTML = r"""<!DOCTYPE html>
       <div class="s1-wordmark">FOLIO</div>
       <div class="s1-underscore" id="s1-u"></div>
     </div>
-    <div class="s1-sub" id="s1-sub">作岩居 <b>v0.3.0</b> · 谐音“做研究” · 你的 AI 知识私家报纸</div>
+    <div class="s1-sub" id="s1-sub">作岩居 <b>v0.3.0</b> · 你的 AI 知识私家报纸</div>
     <div class="s1-meta" id="s1-meta">
       <span>Noon Underscore 设计系统</span>
       <span class="sep"></span>
@@ -1144,7 +1144,7 @@ SCENE_HTML = r"""<!DOCTYPE html>
       <h1>FOLIO</h1>
       <div class="u" id="s6-u"></div>
     </div>
-    <div class="s6-sub" id="s6-sub">作岩居 v0.3.0 · 做研究 · ANDROID &amp; WEB</div>
+    <div class="s6-sub" id="s6-sub">作岩居 v0.3.0 · ANDROID &amp; WEB · OPEN SOURCE</div>
     <div class="s6-url" id="s6-url">github.com/jackeyloveseven/folio</div>
     <div class="s6-foot">NOON UNDERSCORE EDITION · CLOUDFLARE R2 READY · MIT</div>
   </section>

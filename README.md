@@ -1,6 +1,6 @@
 <div align="center">
 
-# Folio · 作岩居（谐音“做研究”）
+# Folio · 作岩居
 
 **`Noon Underscore` 极净报刊美学 × 高密度信息流的原生跨端 AI 知识聚合与阅读器**
 
