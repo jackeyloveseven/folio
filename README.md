@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="./docs/assets/icon-yanju.png" alt="作岩居图标" width="96" />
+
 # Folio · 作岩居
 
 **`Noon Underscore` 极净报刊美学 × 高密度信息流的原生跨端 AI 知识聚合与阅读器**
@@ -12,7 +14,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0%20Strict-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node 22 Zero-Dep](https://img.shields.io/badge/Ingest%20Engine-Node%2022%20Zero--Dep-4B7A57?style=flat-square)](./server/ingest-server.mjs)
 
-[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [下载双端发行版（Releases）](https://github.com/jackeyloveseven/folio/releases) · [视觉设计规范](./DESIGN.md) · [产品思想蓝图](./docs/VISION.md) · [待办清单](./TODO.md) · [系统架构](./docs/ARCHITECTURE.md) · [本地 API 参考](./docs/API.md) · [迭代路线图](./docs/ROADMAP.md)
+[项目介绍网页（GitHub Pages）](https://jackeyloveseven.github.io/folio/) · [国内直连下载 APK (v0.3.0)](https://img.jackeylove.me/folio/releases/Folio-Android-v0.3.0.apk) · [GitHub Releases](https://github.com/jackeyloveseven/folio/releases) · [视觉设计规范](./DESIGN.md) · [产品思想蓝图](./docs/VISION.md) · [待办清单](./TODO.md) · [系统架构](./docs/ARCHITECTURE.md) · [本地 API 参考](./docs/API.md) · [迭代路线图](./docs/ROADMAP.md)
 
 <br/>
 
@@ -20,7 +22,7 @@
   <img src="./docs/assets/folio-poster.jpg" alt="Folio · 作岩居 1080p 产品概念短片预览" width="88%" />
 </a>
 
-<sub>▶ 点击上方封面观看 36 秒 1080p 原声概念短片与交互式「一秒洗版实验室」（本地视频文件：<code>docs/assets/folio-intro.mp4</code>）</sub>
+<sub>▶ 点击上方封面观看 24 秒 1080p 原声概念短片（本地视频文件：<code>docs/assets/folio-intro.mp4</code>，渲染脚本：<code>scripts/render-intro-video.py</code>）</sub>
 
 </div>
 
@@ -51,8 +53,18 @@
   - **报纸精编**：头条大图 + 右侧 `92×72` 直角缩略图 + 点状分割线。
   - **X 紧凑流**：更紧密纵向节奏 + 右侧 `64×52` 小方图，一屏扫读更多条。
   - **纯文速览**：隐藏缩略图，仅留来源/主题/状态微行与标题。
-  - 同时支持头条大图开关、隐藏未完整卡片、仅看真实收录、主题/字体/字号/行距/双语模式、冷启动入场动画开关、R2 一键热同步与 GitHub Releases 检查更新。
-- **Cloudflare R2 热更新 + GitHub Actions 自动发版**：日常文章/翻译/脉络同步走 `https://img.jackeylove.me/folio/feed.json`（无需重装 APK）；推送 `v*` tag 自动通过 `.github/workflows/release-apk.yml` 云端编译并挂载 `Folio-Android-v*.apk` 到 GitHub Releases。
+  - 同时支持头条大图开关、隐藏未完整卡片、仅看真实收录、主题/字体/字号/行距/双语模式、冷启动入场动画开关、R2 一键热同步与 R2 免梯直连检查更新（GitHub Releases 兜底）。
+- **Cloudflare R2 免梯云端后端 + GitHub Actions 自动发版**：
+  - 将个人 Cloudflare R2（`https://img.jackeylove.me/folio/`）作为国内免梯子可用的云端内容与更新服务器，统一守住 10 GB 免费额度（9 GB 硬红线，每次上传前强制 `rclone size r2:my-public-assets --json` 预检；当前桶总占用约 **250 MB**）：
+    - `feed.json`：494 篇真实库边缘热更新，内容更新免重装 APK。
+    - `folio/media/<sha1>.<ext>`：自动增量镜像境外配图（`pbs.twimg.com`、博客等 86/86 张），国内不开梯子同样正常加载配图。
+    - `release.json` + `releases/Folio-Android-v*.apk`：App 内检测更新与下载优先走 R2 免梯直连，自动清理旧版本 APK 仅保留最新版。
+  - **可复现资产与发版脚本**：
+    - `npm run publish-r2`（`scripts/publish-r2.mjs`）：增量镜像境外配图并重写发布 `feed.json`。
+    - `npm run publish-release-r2`（`scripts/publish-release-r2.mjs`）：拉取最新 Release APK 与 `release.json` 同步上传至 R2。
+    - `scripts/build-icons.py`：由兰亭行楷「岩」字原图按小米同款超椭圆（`n=4.6`）朱砂红微渐变合成全套 7 个平台图标。
+    - `scripts/render-intro-video.py`：本机 Chrome 无头渲染 + numpy 环境音 + FFmpeg 编码生成 1080p 概念短片与封面。
+  - **GitHub Actions 云端打包**（`.github/workflows/release-apk.yml`）：推送 `v*` tag 或手动触发即可自动编译真机 ARM 架构（`arm64-v8a,armeabi-v7a`）Release APK 并发布至 GitHub Releases（已内置 `expo-modules-core` CMake 针对 `react-native-worklets 0.15` 的 `WORKLETS_STABLE_API_TARGET` 补丁）。
 - **零 AI 额度采集与严苛审查**：小红书非视频笔记通过 `scripts/xhs-crawl.mjs`（本地 Edge CDP 直读 `__INITIAL_STATE__`）低频补抓；`npm run audit-docs` 支持截断、`Show more`、悬空标点、尾随空白与双语覆盖率全量检查。
 
 ### 3. 三层渐进披露阅读体验（历史设计基线）
@@ -126,13 +138,13 @@ flowchart TB
 
 ---
 
-## 直接下载（GitHub Releases）
+## 直接下载（R2 国内直连 & GitHub Releases）
 
-前往 [**Releases 页面**](https://github.com/jackeyloveseven/folio/releases) 直接获取预构建双端发行版：
-
-- **Android 安卓端（`Folio-Android-*.apk`）**：已签名的独立原生 Release APK（内置完整 React Native 引擎与离线 JS Bundle），下载到手机直接安装即可使用，无需 Expo Go。
-- **Windows 电脑端（`Folio-Desktop-Windows-*.zip`）**：已内置生产构建前端与本地全平台抓取引擎，解压后双击 `Folio-无黑框启动.vbs`（或 `启动 Folio 作岩居.bat`），将以独立无地址栏原生桌面窗口启动（仅需本机 Node.js 20+）。
-- **macOS / Linux 电脑端（`Folio-Desktop-macOS-Linux-*.tar.gz`）**：解压后运行 `bash start-folio.sh` 即可同源启动。
+- **Android 安卓端（国内免梯直连推荐）**：直接下载最新版 [Folio-Android-v0.3.0.apk](https://img.jackeylove.me/folio/releases/Folio-Android-v0.3.0.apk)（约 49 MB，已包含「作岩居」新名称与朱砂红「岩」字图标；更新清单见 `https://img.jackeylove.me/folio/release.json`）。
+- **备用通道（[**GitHub Releases 页面**](https://github.com/jackeyloveseven/folio/releases)）**：
+  - **Android 安卓端（`Folio-Android-*.apk`）**：已签名的独立原生 Release APK（内置完整 React Native 引擎与离线 JS Bundle），下载到手机直接安装即可使用，无需 Expo Go。
+  - **Windows 电脑端（`Folio-Desktop-Windows-*.zip`）**：已内置生产构建前端与本地全平台抓取引擎，解压后双击 `Folio-无黑框启动.vbs`（或 `启动 Folio 作岩居.bat`），将以独立无地址栏原生桌面窗口启动（仅需本机 Node.js 20+）。
+  - **macOS / Linux 电脑端（`Folio-Desktop-macOS-Linux-*.tar.gz`）**：解压后运行 `bash start-folio.sh` 即可同源启动。
 
 ---
 

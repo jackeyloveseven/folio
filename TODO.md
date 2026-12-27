@@ -1,7 +1,7 @@
 # Folio（作岩居）待办清单（TODO）
 
 > **更新时间**：2026-12-27 · 对应仓库版本 `v0.3.0`（`main`）  
-> **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/feed.json` 已同步（约 2.35 MB，桶用量 188.4 MB / 10 GB）。  
+> **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/` 已同步 `feed.json`（494 篇，约 2.35 MB）、`folio/media/`（86 张境外配图镜像，12.5 MB）、`release.json` 与最新 `Folio-Android-v0.3.0.apk`（49.0 MB），桶总用量约 **250.0 MB / 10 GB**。  
 > **小红书状态**：`xhsFullBody: 223`（完整正文 + 配图）· `xhsVideoCount: 217`（已归类视频笔记，待转写/协作阅读）· `xhsCardOnly: 3`（仅 0.7%，其中 1 篇原帖不可见、2 篇原帖本身仅标签+1图）；**0 篇正文截断**；`trailingWhitespaceCount: 0`。  
 > **X / Twitter 状态**：49 篇中 **0 篇 `Show more` 截断**；复查发现 **1 篇长推（Thread）仅抓到首条（`1/8`）** 待补齐。  
 > **结尾质量审查**：`danglingPunctCount: 2`（高风险悬空标点：`谷歌发现一种叫做"元认知错误"的模型缺陷！` 结尾 `；`、`Flow-GRPO` 结尾 `:`）；`noTerminalPunctCount: 84`（`xhs: 74` / `x: 10`，多为链接/emoji/短句）。  
@@ -11,7 +11,7 @@
 
 ## 当前真相速览
 
-- **已完成**：小红书非视频全量图文补抓（99.3%，含零 AI 额度 CDP 爬虫 `scripts/xhs-crawl.mjs`）；默认收藏拆分为新专辑 `随想与经验`（`col-reflections`）；X 32 篇 `Show more` 截断补全；**`v0.3.0` 完成 `Noon Underscore`（`DESIGN.md`）全站视觉重塑、`LaunchSplash` 冷启动动画、独立设置页（`src/app/settings.tsx`）与 3 种信息流布局（报纸精编 / X 紧凑流 / 纯文速览），并接入 GitHub Actions 自动打包发布 APK**。
+- **已完成**：小红书非视频全量图文补抓（99.3%，含零 AI 额度 CDP 爬虫 `scripts/xhs-crawl.mjs`）；默认收藏拆分为新专辑 `随想与经验`（`col-reflections`）；X 32 篇 `Show more` 截断补全；**`v0.3.0` 完成品牌更名「作岩居」与兰亭书法「岩」字小米圆角朱砂红全套图标、`Noon Underscore`（`DESIGN.md`）全站视觉重塑、`LaunchSplash` 冷启动动画、独立设置页（`src/app/settings.tsx`）与 3 种信息流布局、介绍网页与 1080p 概念视频重制；升级 R2 为免梯子云端后端（86/86 境外配图镜像 + `release.json` & 最新 APK 直连托管）；修复 GitHub Actions `expo-modules-core` CMake 报错并成功产出新版 APK**。
 - **待推进**：X 有 1 篇 `1/8` 线程与上述 2 篇悬空标点样本待复查补齐；小红书 217 篇视频笔记待接入专用解析/转写流；10 篇正文极短但含 2–16 张图的纯图集/PPT 帖需靠 OCR + 图文混排释放信息；知识体系演进脉络尚未用全量真实语料批量生成并同步到 R2。
 
 ---
@@ -55,7 +55,8 @@
 ### 4. 移动端防盗链图片治理
 - **现状与根因**：Android APK 脱离本机 `localhost:8787` 独立读 R2 `feed.json` 时，直连 `xhscdn.com` / `qpic.cn` 可能因 `Referer` 防盗链裂图；本地 `/api/image-proxy` 在 `publish-r2.mjs` 发布时会被还原成原始 URL。另外 `img.jackeylove.me/folio/feed.json` 响应头目前无 CORS（原生 APK 不受影响，但 Web 端跨域拉取需在 Cloudflare 配 CORS 规则）。
 - **待办**：
-  - [ ] 评估并实现按需图片转存 R2（严格守住 10 GB 免费额度与 9 GB 硬上限，压缩为 WebP，上传前跑 `rclone size r2:my-public-assets --json` 预检）。
+  - [x] **境外配图（X `pbs.twimg.com` + 博客）自动镜像到 R2**：`scripts/publish-r2.mjs` 已增量镜像 86/86 张境外配图至 `folio/media/`（12.5 MB，0 失败），免梯子正常加载。
+  - [ ] 评估是否按需镜像小红书图片（`--all-images`，当前 1,617 张去重，须先测体积并严守 10 GB 免费额度与 9 GB 硬上限，压缩为 WebP，上传前跑 `rclone size r2:my-public-assets --json` 预检）。
   - [ ] 在 Cloudflare 控制台为 `img.jackeylove.me/folio/*` 配置只读 CORS（若需支持纯 Web 端直连 R2）。
 - **涉及文件**：`scripts/publish-r2.mjs`、`src/components/blocks/BlockRenderer.tsx`、`src/services/ingestClient.ts`
 - **验收标准**：断连本地服务后，手机 APK 离线/公网打开含小红书/公众号图片的文章无大面积裂图。
@@ -128,7 +129,8 @@
 ## P4 · 长期能力与工程发布
 
 - [ ] **Android 系统分享接收（`expo-share-intent`）**：在小红书 / 微信 / X 里点系统「分享 → Folio」静默入库。
-- [x] **GitHub Actions 全自动打包并挂载 Release**：已配置 `.github/workflows/release-apk.yml`，推送 `v*` tag 或手动触发即可在云端自动编译 `Folio-Android-v*.apk` 并发布至 GitHub Releases。
+- [x] **GitHub Actions 全自动打包并挂载 Release + R2 免梯更新分发**：已配置 `.github/workflows/release-apk.yml`（修复 `expo-modules-core` CMake `WORKLETS_STABLE_API_TARGET` 补丁、仅编译 `arm64-v8a,armeabi-v7a` 真机架构），Run `52116834142` 已成功构建包含「作岩居」名称与新图标的 `v0.3.0` APK，并通过 `npm run publish-release-r2` 同步 `release.json` 与最新版 APK 至 R2 免梯直连。
+- [x] **品牌重塑与宣发物料升级**：中文名统一为「作岩居」，生成并合成兰亭书法「岩」字 + 小米超椭圆圆角朱砂红全套图标（`scripts/build-icons.py`），同步重制 `docs/index.html` 与 1080p 24s 介绍视频（`scripts/render-intro-video.py`）。
 - [ ] **正式发布签名替换**：后续可将默认签名替换为专用 release keystore（配置在 GitHub Secrets）。
 - [ ] **视频内容精读支持（含 NotebookLM / Gemini App 协作流）**：基于 `mediaType: 'video'` / `videoMeta`（已归类 217 篇小红书视频），预留三轨路径：① 本地 `ffmpeg` + `whisper-ctranslate2`（`scripts/xhs-transcribe.mjs`）；② **导出待读视频 URL/清单给 NotebookLM 或 Gemini App 阅读总结，再按固定 JSON/Markdown 模板一键回灌入 `documents.json` 并热更新到 R2**；③ 精选高价值视频本地 `.mp4` 精读。
 - [ ] **微信收藏批量导出方案**：确定手机端微信历史收藏链接的低摩擦导入路径（如 WeWe-RSS / 转发到文件传输助手批量提取）。
