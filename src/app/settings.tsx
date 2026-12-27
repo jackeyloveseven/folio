@@ -554,7 +554,7 @@ export default function SettingsScreen() {
                       ? release.hasUpdate
                         ? `发现新版本 v${release.latestVersion}${release.assetSizeMB ? ` (${release.assetSizeMB} MB)` : ''}`
                         : `已是最新版本 v${appVersion}`
-                      : '从 GitHub Releases 检查更新'}
+                      : '优先通过 R2 云端直连检查更新（免梯子）'}
                 </Text>
               </View>
               <ChevronRight size={16} color={theme.textMuted} />

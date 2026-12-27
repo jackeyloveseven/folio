@@ -31,6 +31,7 @@
     "web": "expo start --web",
     "ingest-server": "node server/ingest-server.mjs",
     "publish-r2": "node scripts/publish-r2.mjs",
+    "publish-release-r2": "node scripts/publish-release-r2.mjs",
     "audit-docs": "node scripts/audit-docs.mjs",
     "enrich-x": "node scripts/enrich-x.mjs",
     "xhs-crawl": "node scripts/xhs-crawl.mjs",

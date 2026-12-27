@@ -616,8 +616,8 @@ export default function SourcesScreen() {
                           ? `发现新版本 v${releaseInfo.latestVersion}${
                               releaseInfo.assetSizeMB ? `（${releaseInfo.assetSizeMB} MB）` : ''
                             }`
-                          : `已是最新版（GitHub 最新 v${releaseInfo.latestVersion}）`
-                        : '点击右侧按钮检查 GitHub Releases 最新版本'}
+                          : `已是最新版（云端最新 v${releaseInfo.latestVersion}）`
+                        : '优先通过 R2 云端直连检查并下载 APK（免梯子，GitHub 兜底）'}
                     </Text>
                   </View>
                   <Pressable

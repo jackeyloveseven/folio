@@ -18,6 +18,7 @@ function resolveDefaultServerUrl(): string {
 
 export const DEFAULT_INGEST_SERVER = resolveDefaultServerUrl();
 export const DEFAULT_CLOUD_FEED_URL = 'https://img.jackeylove.me/folio/feed.json';
+export const DEFAULT_CLOUD_RELEASE_URL = 'https://img.jackeylove.me/folio/release.json';
 export const APP_GITHUB_REPO = 'jackeyloveseven/folio';
 
 export interface AppReleaseCheck {
@@ -46,6 +47,47 @@ export function compareSemver(a: string, b: string): number {
 export async function checkLatestAppRelease(
   currentVersion = '0.3.0'
 ): Promise<AppReleaseCheck> {
+  // 1. 优先从 Cloudflare R2 云端清单检查（国内免梯直连）
+  try {
+    const r2Ctrl = new AbortController();
+    const r2Timer = setTimeout(() => r2Ctrl.abort(), 6000);
+    const r2Res = await fetch(`${DEFAULT_CLOUD_RELEASE_URL}?t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: r2Ctrl.signal,
+    });
+    clearTimeout(r2Timer);
+    if (r2Res.ok) {
+      const data = (await r2Res.json()) as {
+        version?: string;
+        tag?: string;
+        apkUrl?: string;
+        fallbackApkUrl?: string;
+        releaseUrl?: string;
+        notes?: string;
+        assetName?: string;
+        assetSizeMB?: number;
+      };
+      const latestVersion =
+        String(data.version || data.tag || '').replace(/^v/i, '') || currentVersion;
+      return {
+        currentVersion,
+        latestVersion,
+        hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+        apkUrl: data.apkUrl || data.fallbackApkUrl || '',
+        releaseUrl:
+          data.releaseUrl ||
+          data.fallbackApkUrl ||
+          `https://github.com/${APP_GITHUB_REPO}/releases`,
+        notes: String(data.notes || '').trim().slice(0, 320),
+        assetName: data.assetName || '',
+        assetSizeMB: data.assetSizeMB,
+      };
+    }
+  } catch {
+    // R2 清单不可用时自动降级到 GitHub Releases API
+  }
+
+  // 2. 兜底回退 GitHub Releases API
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -58,7 +100,7 @@ export async function checkLatestAppRelease(
       }
     );
     if (!res.ok) {
-      throw new Error(`检查更新失败（GitHub HTTP ${res.status}）`);
+      throw new Error(`检查更新失败（R2 暂不可用，GitHub HTTP ${res.status}）`);
     }
     const data = (await res.json()) as {
       tag_name?: string;
@@ -83,7 +125,7 @@ export async function checkLatestAppRelease(
     };
   } catch (err) {
     if (err instanceof Error && err.name === 'AbortError') {
-      throw new Error('检查 GitHub Release 超时（8s），请确认网络可达');
+      throw new Error('检查更新超时（R2 与 GitHub 均不可达），请稍后重试');
     }
     throw err;
   } finally {
