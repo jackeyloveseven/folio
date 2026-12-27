@@ -40,12 +40,17 @@ import {
   updateDocumentViaServer,
 } from '@/services/ingestClient';
 import type { PersistedAppState, SynthesisVersion } from '@/services/ingestClient';
+import {
+  loadCloudDocsCache,
+  loadLocalAppState,
+  saveCloudDocsCache,
+  saveLocalAppState,
+} from '@/utils/cloudCache';
 import { FontStyleId, ThemeId, ThemePalette, THEMES } from '@/theme/tokens';
 
 const STORAGE_KEY_PREFS = '@folio/prefs_v1';
 const STORAGE_KEY_SERVER = '@folio/ingest_server_v1';
 const STORAGE_KEY_CLOUD_FEED = '@folio/cloud_feed_url_v1';
-const STORAGE_KEY_CLOUD_DOCS = '@folio/cloud_docs_v1';
 
 interface AppContextValue {
   documents: KnowledgeDocument[];
@@ -153,8 +158,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [cloudUpdatedAt, setCloudUpdatedAt] = useState('');
   const [sourcesOverview, setSourcesOverview] = useState<SourcesOverview>(DEFAULT_SOURCES_OVERVIEW);
   const [ingestLogs, setIngestLogs] = useState<IngestLogEntry[]>([]);
-  // 启动恢复完成前禁止自动回写，避免用初始状态覆盖服务端已保存的笔记/进度。
+  // 启动恢复完成前禁止自动回写，避免用初始状态覆盖服务端或本地已保存的笔记/进度。
   const stateReadyRef = useRef(false);
+  const cloudEtagRef = useRef('');
 
   const ingestOpen = captureMode !== 'closed';
 
@@ -210,13 +216,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const syncFromCloudFeed = useCallback(async (overrideUrl?: string) => {
     const target = overrideUrl || cloudFeedUrl;
-    const res = await fetchCloudFeed(target);
+    const res = await fetchCloudFeed(target, { force: true });
+    if (res.etag) cloudEtagRef.current = res.etag;
     if (res.documents.length > 0) {
       mergePersistedDocs(res.documents);
-      AsyncStorage.setItem(
-        STORAGE_KEY_CLOUD_DOCS,
-        JSON.stringify({ updatedAt: res.updatedAt, documents: res.documents })
-      ).catch(() => {});
+      saveCloudDocsCache({
+        updatedAt: res.updatedAt,
+        etag: res.etag,
+        documents: res.documents,
+      }).catch(() => {});
     }
     if (res.updatedAt) setCloudUpdatedAt(res.updatedAt);
     return { count: res.documents.length, updatedAt: res.updatedAt };
@@ -274,28 +282,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       })
       .catch(() => {});
 
-    // 优先读取本地离线缓存的云端 R2 收藏，实现手机端无网秒开
-    AsyncStorage.getItem(STORAGE_KEY_CLOUD_DOCS)
-      .then((raw) => {
-        if (!active || !raw) return;
-        const parsed = JSON.parse(raw) as { updatedAt?: string; documents?: KnowledgeDocument[] };
-        if (Array.isArray(parsed.documents) && parsed.documents.length > 0) {
-          mergePersistedDocs(parsed.documents);
-        }
-        if (parsed.updatedAt) setCloudUpdatedAt(parsed.updatedAt);
-      })
-      .catch(() => {});
-
     Promise.all([
       AsyncStorage.getItem(STORAGE_KEY_SERVER).catch(() => null),
       AsyncStorage.getItem(STORAGE_KEY_CLOUD_FEED).catch(() => null),
+      loadCloudDocsCache().catch(() => null),
+      loadLocalAppState().catch(() => null),
     ])
-      .then(async ([savedServer, savedFeed]) => {
+      .then(async ([savedServer, savedFeed, cachedCloud, cachedState]) => {
+        if (!active) return;
+
+        // 1. 先立即从分片缓存与本地状态恢复，确保 Android/Web 无网秒开
+        if (cachedCloud && cachedCloud.documents.length > 0) {
+          cloudEtagRef.current = cachedCloud.etag || '';
+          mergePersistedDocs(cachedCloud.documents);
+          if (cachedCloud.updatedAt) setCloudUpdatedAt(cachedCloud.updatedAt);
+        }
+        if (cachedState) {
+          if (Array.isArray(cachedState.notes)) {
+            setNotes(cachedState.notes);
+          }
+          if (cachedState.progress && Object.keys(cachedState.progress).length > 0) {
+            const savedProgress = cachedState.progress;
+            setDocuments((prev) =>
+              prev.map((d) => {
+                const s = savedProgress[d.id];
+                return s ? { ...d, progress: s.progress, status: s.status } : d;
+              })
+            );
+          }
+        }
+        stateReadyRef.current = true;
+
         const resolved = savedServer || DEFAULT_INGEST_SERVER;
         const resolvedFeed = savedFeed || DEFAULT_CLOUD_FEED_URL;
-        if (active && savedServer) setIngestServerUrlState(savedServer);
-        if (active && savedFeed) setCloudFeedUrlState(savedFeed);
-        const health = await checkIngestServer(resolved);
+        if (savedServer) setIngestServerUrlState(savedServer);
+        if (savedFeed) setCloudFeedUrlState(savedFeed);
+
+        // 2. 后台并发检查本地引擎与 R2 ETag 校验（未变更返回 304，0 字节零重绘）
+        const [health, cloud] = await Promise.all([
+          checkIngestServer(resolved),
+          fetchCloudFeed(resolvedFeed, { etag: cloudEtagRef.current || undefined }).catch(
+            () => null
+          ),
+        ]);
         if (!active) return;
         setIngestServerOnline(health.online);
         setServerDocCount(health.count);
@@ -307,20 +336,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const logs = await fetchIngestLogs(resolved);
           if (active && logs.length > 0) setIngestLogs(logs);
           await restoreAppState(resolved);
-        } else {
-          // 本地引擎离线（如手机端独立运行）：自动从 R2 云端 Feed 热更新拉取最新文章
-          const cloud = await fetchCloudFeed(resolvedFeed).catch(() => null);
-          if (active && cloud && cloud.documents.length > 0) {
-            mergePersistedDocs(cloud.documents);
-            if (cloud.updatedAt) setCloudUpdatedAt(cloud.updatedAt);
-            AsyncStorage.setItem(
-              STORAGE_KEY_CLOUD_DOCS,
-              JSON.stringify({ updatedAt: cloud.updatedAt, documents: cloud.documents })
-            ).catch(() => {});
-          }
+        } else if (cloud && !cloud.notModified && cloud.documents.length > 0) {
+          cloudEtagRef.current = cloud.etag || '';
+          mergePersistedDocs(cloud.documents);
+          if (cloud.updatedAt) setCloudUpdatedAt(cloud.updatedAt);
+          saveCloudDocsCache({
+            updatedAt: cloud.updatedAt,
+            etag: cloud.etag,
+            documents: cloud.documents,
+          }).catch(() => {});
         }
       })
       .catch(() => {
+        stateReadyRef.current = true;
         if (active) setIngestServerOnline(false);
       });
 
@@ -329,9 +357,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [mergePersistedDocs, restoreAppState]);
 
-  // 高亮批注与阅读进度自动落盘：防抖 700ms，恢复完成且引擎在线时才写。
+  // 高亮批注与阅读进度自动落盘：手机端始终写入本地 AsyncStorage；引擎在线时同步落盘到电脑端。
   useEffect(() => {
-    if (!stateReadyRef.current || ingestServerOnline !== true) return;
+    if (!stateReadyRef.current) return;
     const timer = setTimeout(() => {
       const progress: PersistedAppState['progress'] = {};
       documents.forEach((d) => {
@@ -339,7 +367,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           progress[d.id] = { progress: d.progress, status: d.status };
         }
       });
-      saveAppState({ notes, progress }, ingestServerUrl).catch(() => {});
+      saveLocalAppState({ notes, progress }).catch(() => {});
+      if (ingestServerOnline === true) {
+        saveAppState({ notes, progress }, ingestServerUrl).catch(() => {});
+      }
     }, 700);
     return () => clearTimeout(timer);
   }, [notes, documents, ingestServerOnline, ingestServerUrl]);

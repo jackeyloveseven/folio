@@ -382,15 +382,40 @@ export async function deleteDocumentViaServer(params: {
 }
 
 export async function fetchCloudFeed(
-  feedUrl = DEFAULT_CLOUD_FEED_URL
-): Promise<{ count: number; updatedAt: string; documents: KnowledgeDocument[] }> {
+  feedUrl = DEFAULT_CLOUD_FEED_URL,
+  opts?: { etag?: string; force?: boolean }
+): Promise<{
+  notModified?: boolean;
+  count: number;
+  updatedAt: string;
+  etag: string;
+  documents: KnowledgeDocument[];
+}> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
-    const res = await fetch(`${feedUrl}${feedUrl.includes('?') ? '&' : '?'}t=${Date.now()}`, {
-      cache: 'no-store',
+    const useConditional = !opts?.force && !!opts?.etag;
+    const reqUrl = useConditional
+      ? feedUrl
+      : `${feedUrl}${feedUrl.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    const headers: Record<string, string> = {};
+    if (useConditional && opts?.etag) {
+      headers['If-None-Match'] = opts.etag;
+    }
+    const res = await fetch(reqUrl, {
+      cache: useConditional ? 'no-cache' : 'no-store',
+      headers,
       signal: controller.signal,
     });
+    if (res.status === 304) {
+      return {
+        notModified: true,
+        count: 0,
+        updatedAt: '',
+        etag: opts?.etag || '',
+        documents: [],
+      };
+    }
     if (!res.ok) {
       throw new Error(`云端 Feed 请求失败（HTTP ${res.status}）`);
     }
@@ -401,8 +426,10 @@ export async function fetchCloudFeed(
     };
     const docs = Array.isArray(data.documents) ? data.documents : [];
     return {
+      notModified: false,
       count: data.count ?? docs.length,
       updatedAt: data.updatedAt || '',
+      etag: res.headers.get('etag') || '',
       documents: docs,
     };
   } catch (err) {

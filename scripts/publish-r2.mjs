@@ -261,7 +261,15 @@ async function main() {
     if (newlyUploaded > 0) {
       execFileSync(
         'rclone',
-        ['copy', TMP_MEDIA_DIR, `${R2_BUCKET_PREFIX}/folio/media`, '--transfers', '8'],
+        [
+          'copy',
+          TMP_MEDIA_DIR,
+          `${R2_BUCKET_PREFIX}/folio/media`,
+          '--transfers',
+          '8',
+          '--header-upload',
+          'Cache-Control: public, max-age=31536000, immutable',
+        ],
         { encoding: 'utf8', timeout: 180000 }
       );
       saveMediaMap(nextMap);
