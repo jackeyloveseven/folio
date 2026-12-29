@@ -37,6 +37,8 @@
     "xhs-crawl": "node scripts/xhs-crawl.mjs",
     "xhs-transcribe": "node scripts/xhs-transcribe.mjs",
     "xhs-video-gemini": "node scripts/xhs-video-gemini.mjs",
+    "local-ocr": "C:\\Users\\machine\\.cherrystudio\\bin\\uv.exe run --no-project --with rapidocr-onnxruntime --with pillow --with numpy --with requests python scripts/local-ocr.py",
+    "zero-fetch": "C:\\Users\\machine\\.cherrystudio\\bin\\uv.exe run --no-project --with scrapling --with curl-cffi --with httpx --with beautifulsoup4 --with lxml python scripts/zero-quota-fetch.py",
     "translate-bilingual": "node scripts/translate-bilingual.mjs",
     "lint": "expo lint"
   },

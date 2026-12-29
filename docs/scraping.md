@@ -1,25 +1,100 @@
-# 零 AI 额度抓取 SOP（小红书 / X / 视频）
+# 零 AI 额度抓取架构、脚手架选型与实战 SOP
 
-> 原则：**抓取靠确定性脚本，AI 只用于抓完之后的整理**。结构化数据来自页面自己的 state / 公开 API，不看截图。
+> **核心原则**：**采集 100% 确定性脚本，AI 只留给抓完之后的纯文本精炼**。  
+> **信息获取优先级**：`公开 API / JSON` → `页面内嵌 State (CDP)` → `TLS 拟真静态抓取 (curl_cffi / Scrapling)` → `本地 PP-OCRv6 识图` → `绝不看截图烧大模型额度`。
 
-## 小红书（`scripts/xhs-crawl.mjs`）
-1. 一次性：`npm run xhs-crawl -- --dry-run` 看队列；首次真实运行会拉起一个**独立 profile** 的 Edge（`server/data/edge-profile`，已被 gitignore），你在窗口里**扫码登录一次**，之后复用。
-2. 日常：`npm run xhs-crawl -- --limit 18`（可加 `--collection col-reflections`）。
-   - 逐篇 `Page.navigate`，间隔 4.2–6.0s；读取 `__INITIAL_STATE__.note.noteDetailMap[noteId]`：`desc`（全文，不受右栏滚动影响）、`imageList`（全部图）、`video`（时长/流地址）、`user.nickname`、`tagList`。
-   - 自动调用 `apply-xhs-batch.mjs` 入库；队列由 `documents.json` 里的「仅卡片摘要」标签决定，天然可断点续跑。
-3. 红线：出现验证码 / 461 / 登录失效 → 立即停止并保存已抓部分，**不绕过**，人工处理后再跑。
-4. 页面改版时只需改脚本里 `EXTRACT` 一处。
+长视频笔记的离线转写与双锚点关键帧抽取方案（暂不实现代码）已独立沉淀在 **[docs/VIDEO_NOTES_BLUEPRINT.md](./VIDEO_NOTES_BLUEPRINT.md)**。
 
-## X / Twitter
-- 详情补全：`npm run enrich-x`（走 fxtwitter / vxtwitter 公开 JSON，无需登录、无需 AI；Article 的图片 / 代码块 / 引用已支持）。
-- 新增书签发现：用 `extension/`（浏览器扩展，读你已登录页面的 DOM），再交给 `/api/ingest-clips`。
+---
 
-## 视频笔记
-1. `npm run xhs-crawl -- --limit 18 --download-video`：视频笔记同时缓存 `server/data/video-cache/<noteId>.mp4`（CDN 直链，带 Referer，上限默认 300MB）。
-2. `npm run xhs-transcribe`：ffmpeg 抽 16k 单声道音轨 → 本地 `whisper-ctranslate2`（faster-whisper，CPU 可跑）→ 文本写回文档并置 `transcriptStatus: ready`。
-   - 一次性依赖：`winget install Gyan.FFmpeg`、`pip install whisper-ctranslate2`。
-3. 进阶（可选，仍不耗云端额度）：`ffmpeg -vf fps=1/5` 抽关键帧 → 本地 OCR（RapidOCR / PaddleOCR）补画面里的字幕与公式。
-4. 流地址带签名会过期，所以下载放在抓取同一次运行里完成。
+## 一、开源脚手架选型与本地复用清单
 
-## 什么时候才用 AI
-翻译（英文原文双语）、跨文档综述、知识演化脉络——这些是「理解类」任务，抓取阶段不需要。
+| 层级 | 选用方案 | 用途与选型理由 | 本机实测状态 |
+|---|---|---|---|
+| **多平台静态/TLS 拟真抓取** | `curl_cffi`（Chrome TLS 指纹）+ `Scrapling` + `BeautifulSoup (lxml)` | 绕过基础 TLS 指纹拦截；Scrapling 提供自适应选择器思路（注：裸装 `scrapling` 缺 `playwright_blocker`，脚本已自动回退 `curl_cffi` Chrome TLS） | ✅ 已实测（`scripts/zero-quota-fetch.py`） |
+| **反检测动态浏览器** | `Patchright` / 原生 CDP（`scripts/xhs-crawl.mjs`） | 仅用于需要真实登录态的小红书/SPA 页；Node 22 原生 WebSocket 直连本机 Edge 独立 profile，零额外浏览器下载 | ✅ 已实测（小红书 99.3% 图文补全） |
+| **X / Twitter 详情** | `FxTwitter` → `VxTwitter` 公开 JSON | 免登录、免 AI，完整展开 `Show more`、Quote Tweet、长推链与 **X Article `content.blocks`** | ✅ 已实测（18,170 字长文 / 910 ms） |
+| **arXiv 论文** | 官方 Atom API + `ar5iv` HTML | 元数据准确 + 手机友好单栏 HTML 正文，告别双栏 PDF 缩放 | ✅ 已实测（32,732 字 + 6 图 / 2.18 s） |
+| **小红书全量采集参考** | `MediaCrawler`（架构参考）+ 自研 `xhs-crawl.mjs` | 复用合法扫码登录态直读 `window.__INITIAL_STATE__.note.noteDetailMap[noteId]`，不受右栏滚动影响 | ✅ 独立 profile + 4.2–6.0s 抖动 |
+| **本地零额度 OCR** | **CherryStudio 预装 PP-OCRv6 ONNX** + `rapidocr-onnxruntime` | 直接加载本机现成权重，**0 下载、0 云端额度**，CPU 单张 2–3 秒 | ✅ 已实测（详见下文） |
+
+### 本机 CherryStudio 现成 OCR 资产（已定位）
+```text
+%APPDATA%\CherryStudio\Runtime\models\pp-ocrv6\
+├── PP-OCRv6_medium_det.onnx
+├── PP-OCRv6_medium_rec.onnx
+└── ppocrv6_dict.txt
+```
+> **调用方式**：使用 `C:\Users\machine\.cherrystudio\bin\uv.exe` 隔离运行，不污染全局 Python / conda 环境。
+
+---
+
+## 二、统一脚本入口与命令
+
+### 1. 多平台零额度抓取脚手架（`scripts/zero-quota-fetch.py`）
+```bash
+# 单链接测试（自动识别 X / arXiv / 公众号 / 博客 / 小红书路由）
+npm run zero-fetch -- --url https://arxiv.org/abs/2505.05470
+
+# 批量回归验证（真实 X 长文 + arXiv Flow-GRPO + Lilian Weng 博客 + 小红书路由）
+npm run zero-fetch -- --batch-verify
+```
+
+### 2. 本地 CherryStudio PP-OCRv6 识图（`scripts/local-ocr.py`）
+```bash
+# 识别本地图片或直链图片（自动为小红书/微信域名补 Referer）
+npm run local-ocr -- --image docs/assets/folio-poster.jpg
+npm run local-ocr -- --image https://img.jackeylove.me/folio/media/da28f297ea41b3f49ae3.jpg
+
+# 对 documents.json 中某篇多图笔记的前 N 张图做只读 OCR 预览
+npm run local-ocr -- --doc-id <docId> --max-images 2
+```
+
+### 3. 小红书 CDP 补抓（`scripts/xhs-crawl.mjs`）
+```bash
+# 查看待抓队列
+node scripts/xhs-crawl.mjs --dry-run
+
+# 低频温和补抓（间隔 4.2–6.0s 随机抖动，遇验证码/登录失效立即停止）
+node scripts/xhs-crawl.mjs --limit 18
+node scripts/xhs-crawl.mjs --collection col-reflections --limit 18
+```
+
+### 4. X 详情批量补全与全库审查
+```bash
+npm run enrich-x      # 走 FxTwitter / VxTwitter 补全 Show more 与 Article
+npm run audit-docs    # 审查截断、Show more、悬空标点、尾随空白与双语覆盖率
+npm run publish-r2    # 增量镜像境外配图到 R2 (永久强缓存) 并发布 feed.json
+```
+
+---
+
+## 三、真实样本实测结果（2026-12-29）
+
+| 平台 / 任务 | 样本 | 通道 | 耗时 | 产出 | 结果 |
+|---|---|---|---:|---|---|
+| **X Article 长文** | `x.com/ali_taha/status/2081762065392541951` | `fxtwitter`（解析 `article.content.blocks`） | `910 ms` | **18,170 字符**（修复前仅 237 字预览） | ✅ |
+| **arXiv 论文** | `arxiv.org/abs/2505.05470`（Flow-GRPO） | Atom API + `ar5iv` (`curl_cffi` Chrome TLS) | `2,182 ms` | **32,732 字符** + 6 张图 | ✅ |
+| **海外技术博客** | `lilianweng.github.io/.../reward-hacking/` | `curl_cffi` Chrome TLS | `983 ms` | **46,594 字符** + 24 张图（标题精确） | ✅ |
+| **本地 OCR（海报）** | `docs/assets/folio-poster.jpg` (1920×1080) | CherryStudio `PP-OCRv6` ONNX | `2,115 ms` | 6 行中英文，「岩」字置信度 `1.0` | ✅ |
+| **本地 OCR（架构图）** | R2 `folio/media/da28f297ea41b3f49ae3.jpg` | CherryStudio `PP-OCRv6` ONNX | `2,960 ms` | `Kimi Linear Model Architecture` / `KimiK3` / `Shared Expert` | ✅ |
+| **小红书旧图直链** | 2026-12-27 抓取的 `sns-webpic-qc.xhscdn.com` | 直接 HTTP GET | — | `403 Forbidden`（**URL 时间戳签名已过期**） | ⚠️ 关键教训 |
+
+---
+
+## 四、踩坑经验与风控红线
+
+1. **小红书图片 URL 会过期（本次实测 2 天即 403）**：
+   - **对策**：必须在抓到笔记的**当场**（URL 仍有效时）立刻二选一：① 跑本地 `PP-OCRv6` 把图里文字转成永久文本落盘；② 压缩为 WebP 镜像进 R2 `folio/media/`（须严守 10 GB 免费上限与 9 GB 预检红线）。
+2. **X Article 不能只读 `preview_text`**：
+   - FxTwitter 返回的 `tweet.article.content.blocks` 才是全文，修完后字符数从 237 暴涨至 18,170。
+3. **博客正文提取禁止盲目取第一个 `<h1>`**：
+   - 很多静态博客（如 Hugo / Lil'Log）目录或侧栏里也有 `<h1>`，需按 `h1.post-title` → `article header h1` → `<title>` 优先级定位。
+4. **PowerShell 下 `npm run script -- --flag` 可能吞参数**：
+   - 调试带 `--dry-run` 等参数时，优先直接执行 `node scripts/xhs-crawl.mjs --dry-run`。
+5. **合规与风控红线（绝不突破）**：
+   - 严禁绕过验证码、滑块、登录墙或反爬挑战；遇到 `461` / 验证码 / 登录失效**立即熔断并保存已抓断点**，交由人工处理。
+   - 小红书逐篇访问保持 `4.2–6.0s` 随机抖动，单批控制数量。
+
+## 五、什么时候才需要花 AI 额度？
+抓取、去重、截断审计、多图 OCR 全部 **0 AI 额度**。只有最后一步——**英文长文双语精译、跨文档综述、知识体系演进脉络（`POST /api/synthesize`）**——才交给大模型，而且只传清洗后的纯文本。
