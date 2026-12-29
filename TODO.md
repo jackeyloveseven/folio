@@ -4,7 +4,7 @@
 > **数据快照**（`npm run audit-docs` 与非视频复查实测）：共 **494** 篇真实文档（`xiaohongshu: 443` / `x_thread: 49` / `arxiv: 1` / `blog: 1`），无重复 URL；Cloudflare R2 `https://img.jackeylove.me/folio/` 已同步 `feed.json`（494 篇，约 2.35 MB）、`folio/media/`（86 张境外配图镜像，12.5 MB）、`release.json` 与最新 `Folio-Android-v0.3.0.apk`（49.0 MB），桶总用量约 **250.0 MB / 10 GB**。  
 > **小红书状态**：`xhsFullBody: 223`（完整正文 + 配图）· `xhsVideoCount: 217`（已归类视频笔记，待转写/协作阅读）· `xhsCardOnly: 3`（仅 0.7%，其中 1 篇原帖不可见、2 篇原帖本身仅标签+1图）；**0 篇正文截断**；`trailingWhitespaceCount: 0`。  
 > **X / Twitter 状态**：49 篇中 **0 篇 `Show more` 截断**；复查发现 **1 篇长推（Thread）仅抓到首条（`1/8`）** 待补齐。  
-> **结尾质量审查**：`danglingPunctCount: 2`（高风险悬空标点：`谷歌发现一种叫做"元认知错误"的模型缺陷！` 结尾 `；`、`Flow-GRPO` 结尾 `:`）；`noTerminalPunctCount: 84`（`xhs: 74` / `x: 10`，多为链接/emoji/短句）。  
+> **结尾质量审查**：`danglingPunctCount: 1`（仅剩 1 篇：`谷歌发现一种叫做"元认知错误"的模型缺陷！` 结尾 `；`；**`Flow-GRPO` 已用零额度精排器修复并升级为 157 块含 30 个公式 + 5 个表格 + 6 张插图**）；`noTerminalPunctCount: 84`（`xhs: 74` / `x: 10`，多为链接/emoji/短句）。  
 > **其他**：`englishWithoutBilingual: 6`（含部分需人工确认标题语种的条目）。
 
 ---
@@ -24,11 +24,11 @@
   - [x] 给仅卡片摘要的小红书条目补打 `'仅卡片摘要'` 标签，升级为完整正文后自动移除。
   - [x] 完成全部学习专辑与 `随想与经验`（`col-reflections`）的非视频低频补抓。
   - [ ] 仅剩 3 篇残余：`6b2269a3000000001300433f`（原帖不可见/失效）、`6add9870000000002a0323cf` 与 `6ac6db380000000018029381`（原帖本身仅标签+1图）。
-  - [ ] **10 篇纯图集/PPT 帖**（如《一篇文章读懂文生图模型发展路线》16 图、《从 Flow-GRPO 到直接优化》15 图等）正文抓取完整但文字在图内，待通过 P1 的 OCR + 图文混排释放信息。
-- **补充 · X 单篇 `1/8` 线程与 2 篇悬空标点待复查**：
-  - [ ] `Want more stable RL training and higher...`（`https://x.com/Haojun_Zhao14/status/2133241557436482011`）目前仅抓到首条（`🧵 1/8`），待用 `enrich-x` 或单独补全其余 7 条。
+  - [x] **10 篇最高密度纯图集/PPT 帖已零额度解锁**（`scripts/unlock-xhs-ppt.py`）：118/118 张幻灯片压缩为 WebP（14.10 MB，永久托管 R2 `folio/media/`），并用本机 CherryStudio `PP-OCRv6` 提取 **51,305 字**，重构为 `figure` + `callout` 逐页图文混排 AST（含《为什么多模态生成与智能无关？》25 图、《数据合成的下半场》21 图、《一篇文章读懂文生图模型发展路线》16 图、《从 Flow-GRPO 到直接优化》15 图等）。
+- **补充 · X 单篇 `1/8` 线程与 1 篇悬空标点待复查**：
+  - [ ] `Want more stable RL training and higher...`（`https://x.com/Haojun_Zhao14/status/2133241557436482011`）目前仅抓到首条（`🧵 1/8`），FxTwitter 仅支持向上回溯父链，待用已登录浏览器插件补全向下子回复。
   - [ ] `xiaohongshu`：《谷歌发现一种叫做"元认知错误"的模型缺陷！》末尾停在分号 `；`。
-  - [ ] `arxiv`：《Flow-GRPO: Training Flow Matching Models》末尾停在冒号 `:`（`For rectified flow, Eq. 7 is specified as:`）。
+  - [x] `arxiv`：《Flow-GRPO: Training Flow Matching Models》已用 `scripts/zero-quota-fetch.py` 重新精排为 157 块（32,052 字 / 30 公式 / 5 表格 / 6 图），悬空冒号已消除。
 - **涉及文件**：`scripts/xhs-crawl.mjs`、`scripts/apply-xhs-batch.mjs`、`scripts/enrich-x.mjs`、`scripts/audit-docs.mjs`
 - **验收标准**：`npm run audit-docs` 中 `xhsCardOnly` 维持 ≤3 且该 X 线程补全为完整多条 `thread_step`。
 

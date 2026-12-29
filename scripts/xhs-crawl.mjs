@@ -93,7 +93,10 @@ class CDP {
   send(method, params = {}) { const id = ++this.id; this.ws.send(JSON.stringify({ id, method, params })); return new Promise((resolve, reject) => this.pending.set(id, { resolve, reject })); }
   async eval(expr) {
     const r = await this.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.text || 'eval error');
+    if (r.exceptionDetails) {
+      const desc = r.exceptionDetails.exception?.description || r.exceptionDetails.text || 'eval error';
+      throw new Error(desc);
+    }
     return r.result.value;
   }
   close() { try { this.ws.close(); } catch {} }
@@ -122,6 +125,7 @@ async function openPage() {
 
 // 页面内提取：结构化 state 优先，DOM 兜底。只返回可序列化纯数据。
 const EXTRACT = (id) => `(() => {
+  try {
   const raw = (x) => (x && (x.__v_raw || x._rawValue || x)) || x;
   const unwrap = (x) => (x && typeof x === 'object' && ('_value' in x || 'value' in x)) ? (x._value ?? x.value) : x;
   const st = raw(window.__INITIAL_STATE__) || {};
@@ -144,14 +148,21 @@ const EXTRACT = (id) => `(() => {
   if (!videoUrl && n.video && n.video.consumer && n.video.consumer.originVideoKey) videoUrl = 'https://sns-video-bd.xhscdn.com/' + n.video.consumer.originVideoKey;
   if (!videoUrl && n.video) {
     try {
-      const m = JSON.stringify(n.video).match(/https?:\\?\/\\?\/[^"']+(?:sns-video|\.mp4)[^"']*/i);
-      if (m) videoUrl = fix(m[0].replace(/\\\//g, '/').replace(/\\u002F/gi, '/'));
+      const norm = JSON.stringify(n.video).split('\\\\/').join('/').split('\\\\u002F').join('/').split('\\\\u002f').join('/');
+      const hIdx = norm.indexOf('https://sns-video');
+      if (hIdx >= 0) {
+        const end = norm.indexOf('"', hIdx);
+        if (end > hIdx) videoUrl = fix(norm.slice(hIdx, end));
+      }
     } catch {}
   }
   const dur = n.video && ((n.video.capa && n.video.capa.duration) || (n.video.media && n.video.media.video && n.video.media.video.duration / 1000));
   const tags = (n.tagList || []).map((t) => '#' + t.name);
   return { ready: true, blocked, gone, loggedIn, noteId: n.noteId || ${JSON.stringify(id)}, title: n.title || '', author: (n.user && (n.user.nickname || n.user.nickName)) || '',
     noteType: n.type === 'video' ? 'video' : 'normal', videoDuration: dur ? Math.round(dur) : null, text: n.desc || '', tags, images, videoUrl };
+  } catch (err) {
+    return { ready: false, blocked: false, gone: false, url: location.href, extractError: String(err && err.message || err) };
+  }
 })()`;
 
 async function waitLogin(cdp) {
@@ -215,12 +226,13 @@ async function main() {
       capturedVideoUrls = [];
       await cdp.send('Page.navigate', { url: q.url });
       let r = null;
+      let lastErr = '';
       for (let i = 0; i < 30; i += 1) {           // 最多等 15s 渲染
         await sleep(500);
-        r = await cdp.eval(EXTRACT(q.noteId)).catch(() => null);
+        r = await cdp.eval(EXTRACT(q.noteId)).catch((e) => { lastErr = e?.message || String(e); return null; });
         if (r && (r.ready || r.blocked || r.gone)) break;
       }
-      if (!r || r.blocked || r.loggedIn === false) { stopReason = `疑似验证码/登录失效（${q.noteId} | hasCaptcha=${r?.hasCaptcha} loggedIn=${r?.loggedIn} url=${r?.url || ''}）`; break; }
+      if (!r || r.blocked || r.loggedIn === false) { stopReason = `疑似验证码/登录失效（${q.noteId} | hasCaptcha=${r?.hasCaptcha} loggedIn=${r?.loggedIn} url=${r?.url || ''} err=${lastErr}）`; break; }
       if (r.gone || !r.ready) { console.log(`- ${q.noteId} 不可访问/未渲染，跳过`); results.push({ noteId: q.noteId, status: 'unavailable' }); await sleep(jitter()); continue; }
       if (r.noteType === 'video' && !r.videoUrl) {
         await sleep(1500);
