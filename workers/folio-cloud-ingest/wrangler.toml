@@ -1,0 +1,14 @@
+name = "folio-cloud-ingest"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[[r2_buckets]]
+binding = "FOLIO_BUCKET"
+bucket_name = "my-public-assets"
+
+[[routes]]
+pattern = "folio-api.jackeylove.me"
+custom_domain = true
+
+[triggers]
+crons = ["0 0 * * *"]

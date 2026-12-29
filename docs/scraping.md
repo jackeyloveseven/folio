@@ -67,6 +67,29 @@ npm run audit-docs    # 审查截断、Show more、悬空标点、尾随空白�
 npm run publish-r2    # 增量镜像境外配图到 R2 (永久强缓存) 并发布 feed.json
 ```
 
+### 5. Cloudflare Worker 云端自动抓取（`https://folio-api.jackeylove.me`）
+电脑关机也能通过 Cloudflare 边缘节点直连 R2 桶自动抓 **arXiv / X / 博客 / 公众号**（小红书仍走本机 Edge CDP，绝不绕过登录/验证码）：
+- Worker 源码：`workers/folio-cloud-ingest/worker.js`（零外部依赖 ES Module，绑定 R2 `FOLIO_BUCKET` → `my-public-assets` + `INGEST_TOKEN` secret）。
+- 私有密钥仅保存在 Worker Secret 与本机 `server/data/cloud-worker.local.json`（已被 `.gitignore` 忽略，绝不提交进 Git）。
+- **每日定时消费**：Cron `0 0 * * *`（北京时间 08:00）自动消费 `folio/queue.json` 中待抓链接（每次最多 8 篇），自动镜像境外配图至 `folio/media/`（`immutable` 强缓存）并合并写入 `folio/feed.json`。
+
+```bash
+# 公开健康检查
+curl https://folio-api.jackeylove.me/health
+
+# 立即抓取单篇/批量非视频链接并写入 R2（dryRun: true 仅测试不落库）
+curl -X POST https://folio-api.jackeylove.me/api/ingest \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <INGEST_TOKEN>" \
+  -d '{"url":"https://arxiv.org/abs/2505.05470","dryRun":true}'
+
+# 追加到云端每日定时队列
+curl -X POST https://folio-api.jackeylove.me/api/queue \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <INGEST_TOKEN>" \
+  -d '{"urls":["https://x.com/..."]}'
+```
+
 ---
 
 ## 三、真实样本实测结果（2026-12-29）
