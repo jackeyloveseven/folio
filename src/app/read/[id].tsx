@@ -665,7 +665,10 @@ export default function ReaderScreen() {
               {nextDoc && (
                 <Pressable
                   onPress={() => {
-                    triggerTapHaptic();
+                    triggerSuccessHaptic();
+                    if (doc.status !== 'digested') {
+                      toggleDigested(doc.id);
+                    }
                     router.replace({
                       pathname: '/read/[id]',
                       params: { id: nextDoc.id },
@@ -677,13 +680,15 @@ export default function ReaderScreen() {
                   ]}
                 >
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.nextKicker, { color: theme.textMuted }]}>
-                      顺手继续下一篇 · {nextDoc.readingMinutes} 分钟
+                    <Text style={[styles.nextKicker, { color: theme.accentText, fontWeight: '700' }]}>
+                      {doc.status === 'digested'
+                        ? `继续下一篇 · ${nextDoc.readingMinutes} 分钟`
+                        : `标为已消化并读下一篇 · ${nextDoc.readingMinutes} 分钟`}
                     </Text>
                     <Text
                       style={[
                         styles.nextTitle,
-                        { color: theme.text, fontFamily: FONTS.serif },
+                        { color: theme.text, fontFamily: FONTS.sans, fontWeight: '700' },
                       ]}
                       numberOfLines={1}
                     >
@@ -1125,7 +1130,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   progressTrack: {
-    height: 2.5,
+    height: 2,
     width: '100%',
   },
   progressBar: {
@@ -1193,20 +1198,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   articleContent: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
-    paddingBottom: 96,
+    paddingHorizontal: 13,
+    paddingTop: 10,
+    paddingBottom: 92,
     alignItems: 'center',
   },
   desktopArticleContent: {
-    paddingHorizontal: 32,
-    paddingTop: 24,
-    paddingBottom: 80,
+    paddingHorizontal: 28,
+    paddingTop: 20,
+    paddingBottom: 72,
   },
   articleColumn: {
     width: '100%',
-    maxWidth: 680,
-    gap: 12,
+    maxWidth: 660,
+    gap: 8,
   },
   masthead: {
     gap: 7,
@@ -1275,11 +1280,11 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   tldrDisclosure: {
-    borderLeftWidth: 4,
-    borderRadius: 0,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 10,
+    borderLeftWidth: 2.5,
+    borderRadius: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    gap: 7,
   },
   tldrHeader: {
     flexDirection: 'row',

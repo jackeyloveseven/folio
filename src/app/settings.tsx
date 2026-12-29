@@ -74,7 +74,7 @@ export default function SettingsScreen() {
   const hideSeed = Boolean(prefs.hideSeedDocs);
   const enableLaunchSplash = prefs.enableLaunchSplash !== false;
 
-  const appVersion = Constants.expoConfig?.version || '0.3.0';
+  const appVersion = Constants.expoConfig?.version || '0.3.1';
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);

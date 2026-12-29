@@ -78,6 +78,7 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [annotatingBlockId, setAnnotatingBlockId] = useState<string | null>(null);
   const [expandedNotes, setExpandedNotes] = useState<Record<string, boolean>>({});
+  const [expandedCallouts, setExpandedCallouts] = useState<Record<string, boolean>>({});
   const [noteDraft, setNoteDraft] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [galleryIndex, setGalleryIndex] = useState<Record<string, number>>({});
@@ -566,14 +567,14 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                       </View>
                     </View>
                   ) : (
-                    <View style={{ gap: 10 }}>
+                    <View style={{ gap: 4 }}>
                       {bilingualMode !== 'zh' && (
                         <Text
                           style={{
                             color:
-                              bilingualMode === 'en' ? theme.text : theme.textSecondary,
+                              bilingualMode === 'en' ? theme.text : theme.textMuted,
                             fontFamily: FONTS.serif,
-                            fontSize: bilingualMode === 'en' ? fontSize : fontSize - 1,
+                            fontSize: bilingualMode === 'en' ? fontSize : Math.max(12.5, fontSize - 1),
                             lineHeight:
                               bilingualMode === 'en' ? bodyLineHeight : bodyLineHeight - 2,
                           }}
@@ -742,39 +743,89 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
             );
           }
 
-          case 'callout':
+          case 'callout': {
+            const isCollapsible =
+              block.title.includes('画面文字要点') || block.items.length > 4;
+            const isExpanded = !isCollapsible || !!expandedCallouts[block.id];
+            const previewItem = block.items[0] || '';
             return (
               <View
                 key={block.id}
                 style={[
                   styles.calloutBox,
                   {
-                    backgroundColor: theme.surface,
-                    borderColor: theme.border,
+                    backgroundColor: theme.surfaceMuted,
+                    borderColor: theme.borderSubtle,
                   },
                 ]}
               >
-                <Text style={[styles.calloutTitle, { color: theme.accent }]}>
-                  ✦ {block.title}
-                </Text>
-                {block.items.map((item, i) => (
-                  <View key={i} style={styles.calloutItemRow}>
-                    <Text style={{ color: theme.accent, fontWeight: '700' }}>·</Text>
-                    <Text
-                      style={{
-                        flex: 1,
-                        color: theme.text,
-                        fontFamily,
-                        fontSize: fontSize - 1,
-                        lineHeight: Math.round((fontSize - 1) * 1.65),
-                      }}
-                    >
-                      {item}
-                    </Text>
-                  </View>
-                ))}
+                <Pressable
+                  onPress={
+                    isCollapsible
+                      ? () => {
+                          triggerTapHaptic();
+                          setExpandedCallouts((prev) => ({
+                            ...prev,
+                            [block.id]: !prev[block.id],
+                          }));
+                        }
+                      : undefined
+                  }
+                  style={styles.calloutHeadRow}
+                >
+                  <Text
+                    style={[styles.calloutTitle, { color: theme.accentText }]}
+                    numberOfLines={1}
+                  >
+                    {block.title}
+                  </Text>
+                  {isCollapsible ? (
+                    <View style={styles.calloutToggleRow}>
+                      <Text style={[styles.calloutToggleText, { color: theme.textMuted }]}>
+                        {isExpanded ? '收起' : `展开 ${block.items.length} 条`}
+                      </Text>
+                      {isExpanded ? (
+                        <ChevronUp size={14} color={theme.textMuted} strokeWidth={2} />
+                      ) : (
+                        <ChevronDown size={14} color={theme.textMuted} strokeWidth={2} />
+                      )}
+                    </View>
+                  ) : null}
+                </Pressable>
+                {isExpanded ? (
+                  block.items.map((item, i) => (
+                    <View key={i} style={styles.calloutItemRow}>
+                      <Text style={{ color: theme.accent, fontWeight: '700' }}>·</Text>
+                      <Text
+                        style={{
+                          flex: 1,
+                          color: theme.text,
+                          fontFamily,
+                          fontSize: Math.max(13, fontSize - 1),
+                          lineHeight: Math.round((fontSize - 1) * 1.48),
+                        }}
+                      >
+                        {item}
+                      </Text>
+                    </View>
+                  ))
+                ) : previewItem ? (
+                  <Text
+                    style={{
+                      color: theme.textSecondary,
+                      fontFamily,
+                      fontSize: Math.max(13, fontSize - 1),
+                      lineHeight: Math.round((fontSize - 1) * 1.45),
+                      fontWeight: '600',
+                    }}
+                    numberOfLines={2}
+                  >
+                    {previewItem}
+                  </Text>
+                ) : null}
               </View>
             );
+          }
 
           case 'figure':
             return (
@@ -1146,7 +1197,7 @@ const styles = StyleSheet.create({
     marginHorizontal: -12,
   },
   blockGap: {
-    gap: 8,
+    gap: 5,
   },
   selectableTextBox: {
     paddingVertical: 3,
@@ -1324,15 +1375,33 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
   calloutBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 16,
-    gap: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 6,
+  },
+  calloutHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  calloutToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    flexShrink: 0,
+  },
+  calloutToggleText: {
+    fontSize: 11.5,
+    fontWeight: '700',
   },
   calloutTitle: {
-    fontSize: 13.5,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 0.2,
+    flex: 1,
   },
   calloutItemRow: {
     flexDirection: 'row',

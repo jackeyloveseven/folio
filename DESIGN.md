@@ -75,8 +75,10 @@ spacing:
 ## Project overrides
 
 - **Brand wordmark**: **`FOLIO▁`** — heavy grotesque `FOLIO` paired with the signature square-ended electric-blue underscore bar.
-- **Themes preserved**: `paper` (pure white `#FFFFFF` + ink `#0B0B0D` + electric blue `#0A32FF`), `sepia` (warm bone `#F4F1EA`), and `charcoal` (obsidian dark `#0B0B0D` + `#FFFFFF` + `#4D6BFF`).
-- **Feature preservation**: Keep all 4 tabs (`今日轻读` / `知识体系` / `来源体系` / `高亮笔记`), Cloudflare R2 cloud hot-sync, bilingual reading toggle, OCR, knowledge synthesis evolution, highlight notes, and ingest sheets.
+- **Themes preserved**: `paper` (pure white `#FFFFFF` + ink `#0B0B0D` + cinnabar `#B5262B`), `sepia` (warm bone `#F4F1EA` + `#A82126`), and `charcoal` (obsidian dark `#0B0B0D` + `#FFFFFF` + `#E0484D`).
+- **Accent alignment (v0.3.1)**: Replaced electric blue `#0A32FF` / `#4D6BFF` with cinnabar red `#B5262B` / `#E0484D` to unify with the 「作岩居」 calligraphy icon; cover images and thumbnails use subtle `4px` corners with hairline strokes.
+- **X-compact density (v0.3.1)**: Tightened row padding, block gaps, Gist left bar (`2.5px`), and bilingual primary/secondary contrast; PPT OCR callouts default collapsed to 1 headline + expand toggle.
+- **Feature preservation**: Bottom tabs streamlined to 3 core reading tabs (`今日轻读` / `知识体系` / `高亮笔记`); `来源体系` stays accessible from the header status dot and Settings.
 - **Contrast & restraint**: Never render white text smaller than 17pt on bright/saturated fills; electric blue acts strictly as punctuation (underscore, active bar, icons, hairline accents, high-contrast labels), never as large tinted card backgrounds.
 
 # Design System: Noon Underscore (iOS)

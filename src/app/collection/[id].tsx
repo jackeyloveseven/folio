@@ -276,6 +276,9 @@ export default function CollectionDetailScreen() {
               {synthesis && (
                 <Text style={[styles.versionInline, { color: theme.accentText }]}>
                   · {synthesis.version}
+                  {synthesis.updatedAt?.includes('示例') || colDocs.some((d) => d.id.startsWith('live-'))
+                    ? '（示例脉络 · 可点下方基于真实库生成）'
+                    : ''}
                 </Text>
               )}
             </View>

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -48,28 +49,68 @@ const SOURCE_FILTERS: { id: SourceFilter; label: string; hint: string }[] = [
 ];
 
 export default function TodayFeedScreen() {
-  const { documents, theme, prefs, updatePrefs, ingestServerOnline, openIngest } = useApp();
+  const { documents, notes, theme, prefs, updatePrefs, ingestServerOnline, openIngest } = useApp();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const isDesktop = width >= DESKTOP_BREAKPOINT;
 
   const [scope, setScope] = useState<ViewScope>('all');
+  const [contentMode, setContentMode] = useState<'readable' | 'video'>('readable');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
 
+  // Web 端支持 Cmd/Ctrl + K 快速唤起全局全文搜索
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      } else if (e.key === 'Escape' && searchOpen) {
+        setSearchOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [searchOpen]);
+
   const hideSeed = Boolean(prefs.hideSeedDocs);
-  const feedLayout = prefs.feedLayout ?? 'editorial';
+  const feedLayout = prefs.feedLayout ?? 'compact';
   const showHeroCover = prefs.showHeroCover ?? true;
   const hideIncomplete = Boolean(prefs.hideIncompleteCards);
+
+  const notesTextByDoc = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const n of notes) {
+      const prev = map.get(n.docId) || '';
+      map.set(n.docId, `${prev} ${n.excerpt || ''} ${n.note || ''}`);
+    }
+    return map;
+  }, [notes]);
+
+  const videoCount = useMemo(
+    () =>
+      documents.filter(
+        (d) =>
+          (!hideSeed || d.id.startsWith('live-')) &&
+          (d.mediaType === 'video' || (d.tags || []).includes('视频笔记'))
+      ).length,
+    [documents, hideSeed]
+  );
 
   const filteredDocs = useMemo(() => {
     const q = query.trim().toLowerCase();
     return documents.filter((d) => {
       if (hideSeed && !d.id.startsWith('live-')) return false;
+      const isVideo = d.mediaType === 'video' || (d.tags || []).includes('视频笔记');
+      // 全局搜索时同时搜可读图文与视频，非搜索态默认隔离无正文视频空壳
+      if (!q) {
+        if (contentMode === 'readable' && isVideo) return false;
+        if (contentMode === 'video' && !isVideo) return false;
+      }
       if (hideIncomplete) {
-        const isVideo = d.mediaType === 'video' || (d.tags || []).includes('视频笔记');
         const isInc =
           !isVideo &&
           ((d.tags || []).includes('仅卡片摘要') ||
@@ -80,17 +121,41 @@ export default function TodayFeedScreen() {
       if (scope === 'unread' && d.status === 'digested') return false;
       if (scope === 'digested' && d.status !== 'digested') return false;
       if (q) {
-        const hit =
+        let hit =
           d.title.toLowerCase().includes(q) ||
           d.subtitle.toLowerCase().includes(q) ||
           d.author.toLowerCase().includes(q) ||
           d.topic.toLowerCase().includes(q) ||
           d.tags.some((t) => t.toLowerCase().includes(q));
+        if (!hit) {
+          const noteTxt = notesTextByDoc.get(d.id) || '';
+          if (noteTxt.toLowerCase().includes(q)) hit = true;
+        }
+        if (!hit) {
+          for (const b of d.blocks || []) {
+            if (b.type === 'paragraph' || b.type === 'heading' || b.type === 'quote' || b.type === 'thread_step') {
+              if ((b.text || '').toLowerCase().includes(q)) {
+                hit = true;
+                break;
+              }
+            } else if (b.type === 'callout') {
+              if ((b.items || []).some((it) => it.toLowerCase().includes(q))) {
+                hit = true;
+                break;
+              }
+            } else if (b.type === 'bilingual') {
+              if ((b.zh || '').toLowerCase().includes(q) || (b.en || '').toLowerCase().includes(q)) {
+                hit = true;
+                break;
+              }
+            }
+          }
+        }
         if (!hit) return false;
       }
       return true;
     });
-  }, [documents, scope, sourceFilter, hideSeed, hideIncomplete, query]);
+  }, [documents, notesTextByDoc, scope, contentMode, sourceFilter, hideSeed, hideIncomplete, query]);
 
   const liveCount = documents.filter((d) => d.id.startsWith('live-')).length;
   const visibleBaseDocs = hideSeed
@@ -180,6 +245,31 @@ export default function TodayFeedScreen() {
               <Pressable
                 onPress={() => {
                   triggerTapHaptic();
+                  router.push('/(tabs)/sources');
+                }}
+                style={[
+                  styles.iconCircleBtn,
+                  {
+                    backgroundColor: 'transparent',
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+                hitSlop={6}
+                accessibilityLabel="来源管理与本地抓取引擎"
+              >
+                <View
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: 4,
+                    backgroundColor: ingestServerOnline ? theme.success : theme.textMuted,
+                  }}
+                />
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  triggerTapHaptic();
                   router.push('/settings' as never);
                 }}
                 style={[
@@ -222,7 +312,7 @@ export default function TodayFeedScreen() {
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="搜标题、作者、主题或标签…"
+                placeholder="全文搜标题、正文、PPT OCR 或批注…（⌘K）"
                 placeholderTextColor={theme.textMuted}
                 style={[styles.searchInput, { color: theme.text }]}
                 autoFocus
@@ -270,6 +360,35 @@ export default function TodayFeedScreen() {
                 );
               })}
             </View>
+
+            {/* 内容形态切换：默认仅看可读图文，隔离待处理视频占位 */}
+            <Pressable
+              onPress={() => {
+                triggerTapHaptic();
+                setContentMode((m) => (m === 'readable' ? 'video' : 'readable'));
+              }}
+              style={[
+                styles.activeTagPill,
+                {
+                  backgroundColor:
+                    contentMode === 'video' ? theme.accentSoft : theme.surfaceMuted,
+                },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.activeTagText,
+                  {
+                    color:
+                      contentMode === 'video' ? theme.accentText : theme.textMuted,
+                  },
+                ]}
+              >
+                {contentMode === 'video'
+                  ? `视频 (${videoCount}) · 回图文`
+                  : `待处理视频 (${videoCount})`}
+              </Text>
+            </Pressable>
 
             {/* 仅在激活特定来源筛选时浮现一条轻盈可一键清除的徽章 */}
             {sourceFilter !== 'all' && (

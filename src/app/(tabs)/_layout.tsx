@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { BookOpen, Compass, Feather, FolderKanban } from 'lucide-react-native';
+import { BookOpen, Feather, FolderKanban } from 'lucide-react-native';
 import { useApp } from '@/store/AppContext';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
 
@@ -69,8 +69,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="sources"
         options={{
+          href: null,
           title: '来源体系',
-          tabBarIcon: ({ focused }) => renderTabIcon(Compass, focused),
         }}
       />
       <Tabs.Screen

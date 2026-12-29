@@ -319,7 +319,9 @@ const styles = StyleSheet.create({
   featuredImage: {
     width: '100%',
     aspectRatio: 16 / 9.5,
-    borderRadius: 0,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(11, 11, 13, 0.08)',
   },
   heroCutTab: {
     position: 'absolute',
@@ -346,8 +348,8 @@ const styles = StyleSheet.create({
   },
   featuredBody: {
     paddingTop: 6,
-    paddingBottom: 14,
-    gap: 6,
+    paddingBottom: 10,
+    gap: 4,
   },
   featuredTitle: {
     fontSize: 22,
@@ -384,13 +386,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   editorialRow: {
-    paddingVertical: 13,
+    paddingVertical: 10,
   },
   compactRow: {
-    paddingVertical: 8.5,
+    paddingVertical: 8,
   },
   minimalRow: {
-    paddingVertical: 9.5,
+    paddingVertical: 7,
   },
   metaRow: {
     flexDirection: 'row',
@@ -421,7 +423,7 @@ const styles = StyleSheet.create({
   },
   textCol: {
     flex: 1,
-    gap: 4.5,
+    gap: 3,
   },
   editorialTitle: {
     fontSize: 16.5,
@@ -451,11 +453,16 @@ const styles = StyleSheet.create({
   coverImage: {
     width: 92,
     height: 72,
-    borderRadius: 0,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(11, 11, 13, 0.08)',
   },
   coverImageCompact: {
     width: 64,
     height: 52,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(11, 11, 13, 0.08)',
   },
   footerRow: {
     flexDirection: 'row',

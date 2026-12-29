@@ -45,7 +45,7 @@ export function compareSemver(a: string, b: string): number {
 }
 
 export async function checkLatestAppRelease(
-  currentVersion = '0.3.0'
+  currentVersion = '0.3.1'
 ): Promise<AppReleaseCheck> {
   // 1. 优先从 Cloudflare R2 云端清单检查（国内免梯直连）
   try {
