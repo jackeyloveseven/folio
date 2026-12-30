@@ -4,7 +4,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   useWindowDimensions,
   View,
@@ -25,6 +24,7 @@ import { useApp } from '@/store/AppContext';
 import { BilingualMode, FeedLayoutMode } from '@/domain/types';
 import { AppReleaseCheck, checkLatestAppRelease } from '@/services/ingestClient';
 import { DottedRule, SectionHeading } from '@/components/ui/EditorialRules';
+import { SpringSwitch, StatefulStatusIcon } from '@/components/ui/MotionPrimitives';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
 import { triggerSuccessHaptic, triggerTapHaptic } from '@/utils/haptics';
 import { FONTS, ThemeId, THEMES } from '@/theme/tokens';
@@ -74,8 +74,9 @@ export default function SettingsScreen() {
   const hideSeed = Boolean(prefs.hideSeedDocs);
   const enableLaunchSplash = prefs.enableLaunchSplash !== false;
 
-  const appVersion = Constants.expoConfig?.version || '0.3.1';
+  const appVersion = Constants.expoConfig?.version || '0.3.2';
   const [syncing, setSyncing] = useState(false);
+  const [syncDone, setSyncDone] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [release, setRelease] = useState<AppReleaseCheck | null>(null);
@@ -85,11 +86,14 @@ export default function SettingsScreen() {
     if (syncing) return;
     triggerTapHaptic();
     setSyncing(true);
+    setSyncDone(false);
     setSyncMsg(null);
     try {
       const res = await syncFromCloudFeed();
       triggerSuccessHaptic();
       setSyncMsg(`已同步 ${res.count} 篇最新内容`);
+      setSyncDone(true);
+      setTimeout(() => setSyncDone(false), 2200);
     } catch (err) {
       setSyncMsg(err instanceof Error ? err.message : '同步失败');
     } finally {
@@ -244,14 +248,12 @@ export default function SettingsScreen() {
                   仅在「报纸精编」模式下显示首条大图
                 </Text>
               </View>
-              <Switch
+              <SpringSwitch
                 value={showHeroCover}
-                onValueChange={(v) => {
-                  triggerTapHaptic();
-                  updatePrefs({ showHeroCover: v });
-                }}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor="#FFFFFF"
+                onValueChange={(v) => updatePrefs({ showHeroCover: v })}
+                activeColor={theme.accent}
+                inactiveColor={theme.border}
+                accessibilityLabel="头条封面大图"
               />
             </View>
             <DottedRule theme={theme} />
@@ -263,14 +265,12 @@ export default function SettingsScreen() {
                   过滤仅抓到封面或被截断的非视频条目
                 </Text>
               </View>
-              <Switch
+              <SpringSwitch
                 value={hideIncomplete}
-                onValueChange={(v) => {
-                  triggerTapHaptic();
-                  updatePrefs({ hideIncompleteCards: v });
-                }}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor="#FFFFFF"
+                onValueChange={(v) => updatePrefs({ hideIncompleteCards: v })}
+                activeColor={theme.accent}
+                inactiveColor={theme.border}
+                accessibilityLabel="隐藏未完整卡片"
               />
             </View>
             <DottedRule theme={theme} />
@@ -282,14 +282,12 @@ export default function SettingsScreen() {
                   隐藏内置示例文档，只展示我的收藏与云端数据
                 </Text>
               </View>
-              <Switch
+              <SpringSwitch
                 value={hideSeed}
-                onValueChange={(v) => {
-                  triggerTapHaptic();
-                  updatePrefs({ hideSeedDocs: v });
-                }}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor="#FFFFFF"
+                onValueChange={(v) => updatePrefs({ hideSeedDocs: v })}
+                activeColor={theme.accent}
+                inactiveColor={theme.border}
+                accessibilityLabel="仅看真实收录"
               />
             </View>
           </View>
@@ -499,14 +497,12 @@ export default function SettingsScreen() {
                   打开 App 时播放轻量 FOLIO▁ 品牌过渡
                 </Text>
               </View>
-              <Switch
+              <SpringSwitch
                 value={enableLaunchSplash}
-                onValueChange={(v) => {
-                  triggerTapHaptic();
-                  updatePrefs({ enableLaunchSplash: v });
-                }}
-                trackColor={{ false: theme.border, true: theme.accent }}
-                thumbColor="#FFFFFF"
+                onValueChange={(v) => updatePrefs({ enableLaunchSplash: v })}
+                activeColor={theme.accent}
+                inactiveColor={theme.border}
+                accessibilityLabel="冷启动入场动画"
               />
             </View>
           </View>
@@ -533,7 +529,12 @@ export default function SettingsScreen() {
                   {syncMsg || (cloudUpdatedAt ? `上次同步：${cloudUpdatedAt}` : '无需连接电脑，独立热更新')}
                 </Text>
               </View>
-              <RefreshCw size={15} color={theme.textMuted} />
+              <StatefulStatusIcon
+                status={syncing ? 'loading' : syncDone ? 'success' : 'idle'}
+                idleIcon={<RefreshCw size={15} color={theme.textMuted} />}
+                loadingColor={theme.accent}
+                successColor={theme.success}
+              />
             </Pressable>
             <DottedRule theme={theme} />
 
@@ -557,7 +558,12 @@ export default function SettingsScreen() {
                       : '优先通过 R2 云端直连检查更新（免梯子）'}
                 </Text>
               </View>
-              <ChevronRight size={16} color={theme.textMuted} />
+              <StatefulStatusIcon
+                status={checking ? 'loading' : release ? 'success' : 'idle'}
+                idleIcon={<ChevronRight size={16} color={theme.textMuted} />}
+                loadingColor={theme.accent}
+                successColor={release?.hasUpdate ? theme.accent : theme.success}
+              />
             </Pressable>
 
             {release?.hasUpdate && (release.apkUrl || release.releaseUrl) ? (
@@ -587,7 +593,12 @@ export default function SettingsScreen() {
                   配置平台会话、局域网引擎地址与导入日志
                 </Text>
               </View>
-              <ChevronRight size={16} color={theme.textMuted} />
+              <StatefulStatusIcon
+                status={checking ? 'loading' : release ? 'success' : 'idle'}
+                idleIcon={<ChevronRight size={16} color={theme.textMuted} />}
+                loadingColor={theme.accent}
+                successColor={release?.hasUpdate ? theme.accent : theme.success}
+              />
             </Pressable>
           </View>
         </View>

@@ -12,12 +12,10 @@ import {
   View,
 } from 'react-native';
 import {
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Copy,
   Highlighter,
   Maximize2,
   MessageSquarePlus,
@@ -31,6 +29,7 @@ import {
   HighlightNote,
 } from '@/domain/types';
 import { PaperFigure } from '@/components/illustrations/PaperFigures';
+import { AnimatedCopyButton } from '@/components/ui/MotionPrimitives';
 import { triggerSuccessHaptic, triggerTapHaptic } from '@/utils/haptics';
 import { FONTS, ThemePalette } from '@/theme/tokens';
 
@@ -911,24 +910,12 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
                   >
                     {block.filename || block.language}
                   </Text>
-                  <Pressable
+                  <AnimatedCopyButton
+                    copied={isCopied}
                     onPress={() => handleCopyCode(block.id, block.code)}
-                    style={styles.copyBtn}
-                  >
-                    {isCopied ? (
-                      <Check size={13} color={theme.success} />
-                    ) : (
-                      <Copy size={13} color={theme.textMuted} />
-                    )}
-                    <Text
-                      style={{
-                        fontSize: 12,
-                        color: isCopied ? theme.success : theme.textMuted,
-                      }}
-                    >
-                      {isCopied ? '已复制' : '复制'}
-                    </Text>
-                  </Pressable>
+                    textColor={theme.textMuted}
+                    successColor={theme.success}
+                  />
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <Text

@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -26,7 +27,9 @@ import { SourcePlatform } from '@/domain/types';
 import { ArticleCard } from '@/components/feed/ArticleCard';
 import { SectionHeading, Wordmark } from '@/components/ui/EditorialRules';
 import { DraggableSheet } from '@/components/ui/DraggableSheet';
+import { RollingNumber } from '@/components/ui/MotionPrimitives';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
+import { animateLayout, SPRING } from '@/theme/motion';
 import { triggerTapHaptic } from '@/utils/haptics';
 import { FONTS, SOURCE_META } from '@/theme/tokens';
 
@@ -60,6 +63,42 @@ export default function TodayFeedScreen() {
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+
+  // 分段栏弹簧滑移指示线（类 Motion `layoutId`）
+  const tabLayoutsRef = useRef<Record<string, { x: number; width: number }>>({});
+  const [indicatorX] = useState(() => new Animated.Value(0));
+  const [indicatorW] = useState(() => new Animated.Value(0));
+  const indicatorReadyRef = useRef(false);
+
+  const moveIndicatorTo = (tabId: ViewScope, immediate = false) => {
+    const layout = tabLayoutsRef.current[tabId];
+    if (!layout) return;
+    if (immediate || !indicatorReadyRef.current) {
+      indicatorX.setValue(layout.x);
+      indicatorW.setValue(layout.width);
+      indicatorReadyRef.current = true;
+      return;
+    }
+    Animated.parallel([
+      Animated.spring(indicatorX, {
+        toValue: layout.x,
+        tension: SPRING.indicator.tension,
+        friction: SPRING.indicator.friction,
+        useNativeDriver: false,
+      }),
+      Animated.spring(indicatorW, {
+        toValue: layout.width,
+        tension: SPRING.indicator.tension,
+        friction: SPRING.indicator.friction,
+        useNativeDriver: false,
+      }),
+    ]).start();
+  };
+
+  useEffect(() => {
+    moveIndicatorTo(scope);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope]);
 
   // Web 端支持 Cmd/Ctrl + K 快速唤起全局全文搜索
   useEffect(() => {
@@ -182,9 +221,24 @@ export default function TodayFeedScreen() {
           <View style={styles.mastheadRow}>
             <View style={{ flex: 1, gap: 2 }}>
               <Wordmark theme={theme} size="md" />
-              <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
-                {visibleBaseDocs.length} 篇已聚合 · {digestedCount} 篇已消化
-              </Text>
+              <View style={styles.mastheadMetaRow}>
+                <RollingNumber
+                  value={visibleBaseDocs.length}
+                  style={[styles.mastheadMeta, { color: theme.textMuted }]}
+                  digitHeight={16}
+                />
+                <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
+                  {' 篇已聚合 · '}
+                </Text>
+                <RollingNumber
+                  value={digestedCount}
+                  style={[styles.mastheadMeta, { color: theme.textMuted }]}
+                  digitHeight={16}
+                />
+                <Text style={[styles.mastheadMeta, { color: theme.textMuted }]}>
+                  {' 篇已消化'}
+                </Text>
+              </View>
             </View>
 
             <View style={styles.mastheadActions}>
@@ -194,6 +248,7 @@ export default function TodayFeedScreen() {
                   if (searchOpen && query) {
                     setQuery('');
                   } else {
+                    animateLayout(220);
                     setSearchOpen((v) => !v);
                   }
                 }}
@@ -327,12 +382,19 @@ export default function TodayFeedScreen() {
 
           {/* X / Substack 风格底部指示线主视角分段（极轻、零框感） */}
           <View style={[styles.scopeBar, { borderBottomColor: theme.borderSubtle }]}>
-            <View style={styles.scopeTabsRow}>
+            <View style={[styles.scopeTabsRow, { position: 'relative' }]}>
               {SCOPE_TABS.map((t) => {
                 const active = scope === t.id;
                 return (
                   <Pressable
                     key={t.id}
+                    onLayout={(e) => {
+                      const { x, width: w } = e.nativeEvent.layout;
+                      tabLayoutsRef.current[t.id] = { x, width: w };
+                      if (scope === t.id) {
+                        moveIndicatorTo(t.id, !indicatorReadyRef.current);
+                      }
+                    }}
                     onPress={() => {
                       triggerTapHaptic();
                       setScope(t.id);
@@ -350,21 +412,27 @@ export default function TodayFeedScreen() {
                     >
                       {t.label}
                     </Text>
-                    <View
-                      style={[
-                        styles.scopeIndicator,
-                        { backgroundColor: active ? theme.accent : 'transparent' },
-                      ]}
-                    />
                   </Pressable>
                 );
               })}
+              <Animated.View
+                pointerEvents="none"
+                style={[
+                  styles.scopeIndicator,
+                  {
+                    backgroundColor: theme.accent,
+                    width: indicatorW,
+                    transform: [{ translateX: indicatorX }],
+                  },
+                ]}
+              />
             </View>
 
             {/* 内容形态切换：默认仅看可读图文，隔离待处理视频占位 */}
             <Pressable
               onPress={() => {
                 triggerTapHaptic();
+                animateLayout(220);
                 setContentMode((m) => (m === 'readable' ? 'video' : 'readable'));
               }}
               style={[
@@ -395,6 +463,7 @@ export default function TodayFeedScreen() {
               <Pressable
                 onPress={() => {
                   triggerTapHaptic();
+                  animateLayout(220);
                   setSourceFilter('all');
                 }}
                 style={[styles.activeTagPill, { backgroundColor: theme.accentSoft }]}
@@ -632,6 +701,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 28,
   },
+  mastheadMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   mastheadMeta: {
     fontSize: 12,
     fontVariant: ['tabular-nums'],
@@ -688,10 +761,9 @@ const styles = StyleSheet.create({
   scopeIndicator: {
     position: 'absolute',
     left: 0,
-    right: 0,
     bottom: -1,
-    height: 3.5,
-    borderRadius: 0,
+    height: 2.5,
+    borderRadius: 2,
   },
   feedSectionHeading: {
     paddingTop: 18,

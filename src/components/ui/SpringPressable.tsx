@@ -7,6 +7,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { triggerTapHaptic } from '@/utils/haptics';
+import { SPRING } from '@/theme/motion';
 
 interface SpringPressableProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
@@ -31,8 +32,8 @@ export const SpringPressable: React.FC<SpringPressableProps> = ({
     Animated.spring(scale, {
       toValue: scaleTo,
       useNativeDriver: true,
-      speed: 38,
-      bounciness: 0,
+      speed: SPRING.pressIn.speed,
+      bounciness: SPRING.pressIn.bounciness,
     }).start();
     onPressIn?.(e);
   };
@@ -41,8 +42,8 @@ export const SpringPressable: React.FC<SpringPressableProps> = ({
     Animated.spring(scale, {
       toValue: 1,
       useNativeDriver: true,
-      speed: 26,
-      bounciness: 6,
+      speed: SPRING.pressOut.speed,
+      bounciness: SPRING.pressOut.bounciness,
     }).start();
     onPressOut?.(e);
   };

@@ -38,7 +38,9 @@ import { Wordmark } from '@/components/ui/EditorialRules';
 import { TypographySheet } from '@/components/reader/TypographySheet';
 import { AiCompanionPanel } from '@/components/reader/AiCompanionPanel';
 import { DraggableSheet } from '@/components/ui/DraggableSheet';
+import { GlassSurface, RollingNumber } from '@/components/ui/MotionPrimitives';
 import { DESKTOP_BREAKPOINT } from '@/components/layout/AdaptiveShell';
+import { DURATION, EASE } from '@/theme/motion';
 import { triggerSuccessHaptic, triggerTapHaptic } from '@/utils/haptics';
 import { FONTS, SOURCE_META } from '@/theme/tokens';
 
@@ -200,17 +202,24 @@ export default function ReaderScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isDesktop, doc]);
 
-  // Substack 沉浸阅读：下滑收起顶栏与底部悬浮 Dock，上滑平滑回弹
+  // Substack 沉浸阅读：下滑收起顶栏与底部悬浮 Dock，上滑平滑回弹（液态缓动）
   const lastScrollY = useRef(0);
   const chromeVisibleRef = useRef(true);
   const [chromeAnim] = useState(() => new Animated.Value(1));
+  const [progressAnim] = useState(() => new Animated.Value(Math.max(3, doc?.progress ?? 0)));
+
+  useEffect(() => {
+    progressAnim.setValue(Math.max(3, doc?.progress ?? 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id]);
 
   const setChromeVisible = (show: boolean) => {
     if (chromeVisibleRef.current === show) return;
     chromeVisibleRef.current = show;
     Animated.timing(chromeAnim, {
       toValue: show ? 1 : 0,
-      duration: 185,
+      duration: DURATION.fast,
+      easing: EASE.liquid,
       useNativeDriver: false,
     }).start();
   };
@@ -299,6 +308,12 @@ export default function ReaderScreen() {
     const scrollable = Math.max(1, contentSize.height - layoutMeasurement.height);
     const pct = Math.max(0, Math.min(100, (y / scrollable) * 100));
     setScrollPct(pct);
+    Animated.timing(progressAnim, {
+      toValue: Math.max(3, pct),
+      duration: 110,
+      easing: EASE.snappy,
+      useNativeDriver: false,
+    }).start();
     if (pct > doc.progress + 6 || pct >= 94) {
       updateProgress(doc.id, pct);
     }
@@ -314,10 +329,16 @@ export default function ReaderScreen() {
         <View style={styles.articlePane}>
           {/* 顶部极细阅读进度丝线（仅归属文章阅读区，不跨越右侧伴读面板） */}
           <View style={[styles.progressTrack, { backgroundColor: theme.borderSubtle }]}>
-            <View
+            <Animated.View
               style={[
                 styles.progressBar,
-                { backgroundColor: theme.accent, width: `${Math.max(3, scrollPct)}%` },
+                {
+                  backgroundColor: theme.accent,
+                  width: progressAnim.interpolate({
+                    inputRange: [0, 100],
+                    outputRange: ['0%', '100%'],
+                  }),
+                },
               ]}
             />
           </View>
@@ -734,14 +755,11 @@ export default function ReaderScreen() {
             },
           ]}
         >
-          <View
-            style={[
-              styles.dockPill,
-              {
-                backgroundColor: theme.surface,
-                borderColor: theme.border,
-              },
-            ]}
+          <GlassSurface
+            isDark={theme.isDark}
+            surfaceColor={theme.surface}
+            borderColor={theme.border}
+            style={styles.dockPill}
           >
             {tocItems.length > 0 && (
               <Pressable
@@ -771,9 +789,12 @@ export default function ReaderScreen() {
               style={[styles.dockDivider, { backgroundColor: theme.borderSubtle }]}
             />
 
-            <Text style={[styles.dockPct, { color: theme.textMuted }]}>
-              {Math.round(scrollPct)}%
-            </Text>
+            <RollingNumber
+              value={Math.round(scrollPct)}
+              suffix="%"
+              style={[styles.dockPct, { color: theme.textMuted }]}
+              digitHeight={17}
+            />
 
             <Pressable
               onPress={() => {
@@ -789,7 +810,7 @@ export default function ReaderScreen() {
               <Sparkles size={14} color="#FFFFFF" />
               <Text style={styles.dockAiText}>问 Claude</Text>
             </Pressable>
-          </View>
+          </GlassSurface>
         </Animated.View>
       )}
 
